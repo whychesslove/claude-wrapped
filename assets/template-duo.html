@@ -1,0 +1,957 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude × Hermes Wrapped</title>
+<link rel="icon" href="__AIS_LOGO_DARK__">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#F3EEE3; --ink:#161412; --orange:#E2653A; --lime:#C8F43A; --violet:#6C4BFF; --pink:#FF7AB8;
+  --sky:#55C6F5; --sun:#FFC53D; --forest:#0F3B2D; --mint:#A3F0C4; --night:#1A1240; --blue:#37BDF8;
+  --display:"Bricolage Grotesque", "Arial Black", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0c0b0a;color:var(--ink);font-family:var(--display);overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{display:grid;place-items:center;transition:background .8s ease}
+#backdrop{position:fixed;inset:-10%;filter:blur(80px) saturate(1.2);opacity:.55;transition:background .8s ease;z-index:0}
+.stage{position:relative;z-index:1;height:min(calc(100dvh - 28px),940px);aspect-ratio:9/16;max-width:100vw;container-type:size;border-radius:22px;overflow:clip;box-shadow:0 30px 120px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+@media (max-width:640px),(max-height:520px){.stage{height:100dvh;width:100vw;aspect-ratio:auto;border-radius:0}}
+.grain{position:absolute;inset:0;pointer-events:none;z-index:40;opacity:.16;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* chrome */
+.bars{position:absolute;top:2.6cqw;left:3cqw;right:3cqw;display:flex;gap:1cqw;z-index:50}
+.bar{flex:1;height:.8cqw;min-height:3px;border-radius:9px;background:rgba(127,127,127,.35);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:currentColor;border-radius:9px}
+.chrome{position:absolute;top:5.2cqw;left:4cqw;right:4cqw;display:flex;justify-content:space-between;align-items:center;z-index:50;font:700 2.7cqw/1 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.chrome .btns{display:flex;gap:2cqw}
+.chrome button{all:unset;cursor:pointer;width:8cqw;height:8cqw;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.18)}
+.chrome button svg{width:4.2cqw;height:4.2cqw;fill:currentColor}
+.tapzone{position:absolute;top:14cqw;bottom:0;z-index:30}
+.tapzone.prev{left:0;width:30%}.tapzone.next{right:0;width:70%}
+.nav{position:fixed;top:50%;transform:translateY(-50%);z-index:5;width:54px;height:54px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:26px;cursor:pointer}
+.nav:hover{background:rgba(255,255,255,.2)}
+@media (max-width:900px){.nav{display:none}}
+/* slides */
+.slide{position:absolute;inset:0;padding:17cqw 8cqw 9cqw;display:flex;flex-direction:column;overflow:clip;opacity:0;pointer-events:none;transition:opacity .45s ease}
+.slide.active{opacity:1;pointer-events:auto}
+.slide .shapes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.slide .content{position:relative;z-index:2;display:flex;flex-direction:column;height:100%}
+.a{opacity:0}
+.active .a{animation:rise .9s cubic-bezier(.2,.9,.2,1) both;animation-delay:var(--d,0s)}
+.active .pop{animation:pop .7s cubic-bezier(.3,1.6,.4,1) both;animation-delay:var(--d,0s)}
+.active .slideL{animation:slideL .9s cubic-bezier(.2,.9,.2,1) both;animation-delay:var(--d,0s)}
+.active .fade{animation:fadein 1.2s ease both;animation-delay:var(--d,0s)}
+@keyframes rise{from{opacity:0;transform:translateY(7cqw)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.4) rotate(-6deg)}to{opacity:1;transform:none}}
+@keyframes slideL{from{opacity:0;transform:translateX(-30cqw)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes drift{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx,3cqw),var(--dy,-4cqw)) rotate(var(--rot,20deg))}100%{transform:translate(0,0) rotate(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.shape{position:absolute;animation:drift var(--t,14s) ease-in-out infinite}
+.kicker{font:700 3.1cqw/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.h1{font-weight:800;font-size:12cqw;line-height:.92;letter-spacing:-.035em;font-variation-settings:"wdth" 82}
+.h2{font-weight:800;font-size:8.6cqw;line-height:.98;letter-spacing:-.03em;font-variation-settings:"wdth" 85}
+.h3{font-weight:700;font-size:6cqw;line-height:1.05;letter-spacing:-.02em}
+.big{font-weight:800;font-size:25cqw;line-height:.85;letter-spacing:-.05em;font-variation-settings:"wdth" 75;font-variant-numeric:tabular-nums}
+.body{font-weight:500;font-size:4.5cqw;line-height:1.28}
+.small{font:500 2.7cqw/1.35 var(--mono);opacity:.75}
+.spacer{flex:1}
+.mt1{margin-top:2cqw}.mt2{margin-top:4cqw}.mt3{margin-top:7cqw}
+.hl{background:currentColor;padding:0 1.4cqw;border-radius:1.4cqw}
+.hl span{filter:invert(1)}
+/* lists */
+.rank{display:flex;flex-direction:column;gap:2.6cqw}
+.row{display:flex;align-items:center;gap:3.4cqw}
+.row .n{font-weight:800;font-size:7cqw;width:8cqw;font-variant-numeric:tabular-nums}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-weight:800;font-size:5.6cqw;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.row .t small{font:500 2.9cqw/1.3 var(--mono);opacity:.75}
+.hero1{display:flex;align-items:center;gap:4cqw;padding:4cqw;border-radius:5cqw;margin-bottom:3cqw}
+.hero1 .disc{width:24cqw;height:24cqw;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:12cqw}
+.barrow{display:grid;grid-template-columns:30cqw 1fr 12cqw;align-items:center;gap:2.6cqw}.barrow .val{font:700 3.2cqw/1 var(--mono);text-align:right}
+.barrow .lab{font-weight:700;font-size:4.2cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barrow .track{height:7cqw;border-radius:2cqw;position:relative}
+.barrow .fill{display:block;height:100%;border-radius:2cqw;width:0;transition:width 1.3s cubic-bezier(.2,.9,.2,1)}
+/* terminal */
+.term{border-radius:4cqw;overflow:hidden;background:#0b0a09;color:#EDE8DC;box-shadow:0 3cqw 0 rgba(0,0,0,.25)}
+.term .top{display:flex;gap:1.6cqw;padding:3cqw;background:#24201c}
+.term .top i{width:2.6cqw;height:2.6cqw;border-radius:50%;background:#ff5f57}.term .top i:nth-child(2){background:#febc2e}.term .top i:nth-child(3){background:#28c840}
+.term pre{font:500 4.4cqw/1.45 var(--mono);padding:5cqw;white-space:pre-wrap;word-break:break-word;min-height:30cqw}
+.term .cur{display:inline-block;width:2.4cqw;height:5cqw;background:var(--orange);vertical-align:-.8cqw;animation:blink 1s steps(1) infinite}
+/* heatmap */
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:3cqw 3.4cqw}.mon .mn{font:700 2.4cqw/1 var(--mono);text-transform:uppercase;margin-bottom:1.2cqw}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.4cqw}.cal i{aspect-ratio:1;border-radius:.6cqw;opacity:0}.active .cal i{animation:pop .45s cubic-bezier(.3,1.6,.4,1) both;animation-delay:var(--d)}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:.45cqw;width:100%;aspect-ratio:53/7.6}
+.heat i{border-radius:.5cqw;opacity:0;transform:scale(.2)}
+.active .heat i{animation:pop .5s cubic-bezier(.3,1.6,.4,1) both;animation-delay:var(--d)}
+/* quiz */
+.opts{display:flex;flex-direction:column;gap:3cqw}
+.opt{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:4.6cqw 5cqw;border-radius:99cqw;font-weight:800;font-size:6.6cqw;border:.6cqw solid currentColor;transition:transform .2s, background .3s, color .3s;position:relative;z-index:35}
+.opt:hover{transform:scale(1.02)}
+.opt.right{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+.opt.wrong{opacity:.4;animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-2cqw)}75%{transform:translateX(2cqw)}}
+/* tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
+.tile{border-radius:4.5cqw;padding:4cqw;display:flex;flex-direction:column;gap:1cqw;min-height:30cqw}
+.tile b{font-weight:800;font-size:10cqw;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.tile span{font-weight:600;font-size:3.4cqw;line-height:1.2}
+.tile em{font:500 2.5cqw/1.3 var(--mono);font-style:normal;opacity:.7;margin-top:auto}
+/* personality */
+.code{display:flex;gap:2.4cqw}
+.code div{flex:1;border-radius:3.6cqw;padding:3cqw 2cqw;text-align:center;background:rgba(255,255,255,.18);backdrop-filter:blur(6px)}
+.code b{display:block;font-weight:800;font-size:11cqw;line-height:1}
+.code small{display:block;font:700 2.3cqw/1.2 var(--mono);text-transform:uppercase;letter-spacing:.04em;margin-top:1cqw}
+.aura{position:absolute;inset:-20%;filter:blur(14cqw);opacity:.95}
+.aura i{position:absolute;border-radius:50%;animation:drift 9s ease-in-out infinite}
+/* summary */
+.cardimg{width:100%;flex:1;min-height:0;object-fit:contain;border-radius:3cqw}
+.swatches{display:flex;gap:3cqw;justify-content:center;margin:3cqw 0}
+.swatches button{all:unset;cursor:pointer;width:8cqw;height:8cqw;border-radius:50%;border:.7cqw solid rgba(255,255,255,.5);position:relative;z-index:35}
+.swatches button.on{border-color:#fff;transform:scale(1.15)}
+.actions{display:flex;gap:2.4cqw;position:relative;z-index:35}
+.actions button{all:unset;cursor:pointer;flex:1;text-align:center;padding:3.2cqw 2cqw;border-radius:99cqw;font-weight:800;font-size:3.7cqw;white-space:nowrap;background:#fff;color:var(--ink)}
+.actions button.ghost{background:transparent;color:#fff;border:.5cqw solid rgba(255,255,255,.6)}
+.presented{display:flex;align-items:center;justify-content:center;gap:2.4cqw;margin-top:3.6cqw;font:700 2.6cqw/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;opacity:.9}
+.presented img{height:6.2cqw;width:auto}
+.unofficial{text-align:center;margin-top:1.6cqw;font:500 2.1cqw/1.3 var(--mono);opacity:.45}
+.start{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3cqw;padding:4.4cqw 8cqw;border-radius:99cqw;background:var(--ink);color:var(--cream);font-weight:800;font-size:5.4cqw;position:relative;z-index:35}
+.start svg{width:5cqw;height:5cqw;fill:currentColor}
+.traits{display:grid;gap:2.2cqw}.trait{display:grid;grid-template-columns:24cqw 1fr 9cqw;align-items:center;gap:2.4cqw;font:700 2.8cqw/1 var(--mono);text-transform:uppercase}.trait span:last-child{text-align:right}.tm{position:relative;height:2.4cqw;border-radius:2cqw;background:rgba(255,255,255,.28);overflow:hidden}.tm i{position:absolute;left:0;top:0;bottom:0;border-radius:2cqw;background:#fff}
+.ring{position:absolute;width:150cqw;height:150cqw;right:-80cqw;bottom:-72cqw;animation:spin 40s linear infinite}
+.ring text{font:800 7.4px var(--display);letter-spacing:1.4px;text-transform:uppercase}
+.books{display:grid;grid-template-columns:repeat(18,1fr);align-items:end;gap:2cqw .8cqw;border-bottom:1cqw solid #161412}
+.books i{width:100%;border-radius:.8cqw .8cqw .3cqw .3cqw;opacity:0;transform:translateY(-60cqw)}
+.active .books i{animation:drop .7s cubic-bezier(.3,1.3,.5,1) both;animation-delay:var(--d)}
+@keyframes drop{to{opacity:1;transform:none}}
+.dots{display:grid;grid-template-columns:repeat(40,1fr);gap:.55cqw}
+.dots i{aspect-ratio:1;border-radius:50%;background:currentColor;opacity:.22}
+.dots i.me{opacity:1;background:var(--lime);animation:pulse 1.4s ease-in-out infinite;box-shadow:0 0 0 .6cqw var(--lime)}
+.foot{font:500 2.4cqw/1.35 var(--mono);opacity:.65;margin-top:3cqw}
+.paused-ind{position:absolute;inset:0;display:none;place-items:center;z-index:45;pointer-events:none}
+.paused .paused-ind{display:grid}
+.paused-ind span{background:rgba(0,0,0,.55);color:#fff;font:700 3cqw/1 var(--mono);padding:3cqw 5cqw;border-radius:99cqw;letter-spacing:.1em}
+
+/* ---------- duo: Claude Code x Hermes ---------- */
+.vinyl{display:block;width:100%;height:100%;animation:spin 7s linear infinite;filter:drop-shadow(0 2cqw 4cqw rgba(0,0,0,.3))}
+.cover-discs{position:absolute;left:47cqw;top:86cqw;width:72cqw;height:72cqw;pointer-events:none}
+.cover-discs .vinyl{position:absolute;width:47cqw;height:47cqw}
+.cover-discs .d1{left:0;top:0}.cover-discs .d2{left:23cqw;top:19cqw;animation-duration:9.5s}
+.side-disc{position:absolute;right:-30cqw;top:7cqh;width:84cqw;height:84cqw;pointer-events:none;opacity:.95}
+.mix-discs{position:absolute;left:0;right:0;top:15cqh;height:64cqw;pointer-events:none}
+.mix-discs .vinyl{position:absolute;width:62cqw;height:62cqw;top:0}
+.mix-discs .d1{left:-4cqw}.mix-discs .d2{right:-4cqw;animation-duration:9s}
+.active .mix-discs .d1{animation:spin 7s linear infinite,mixL 1.6s cubic-bezier(.2,.9,.2,1) both}
+.active .mix-discs .d2{animation:spin 9s linear infinite,mixR 1.6s cubic-bezier(.2,.9,.2,1) both}
+@keyframes mixL{from{left:-60cqw}}@keyframes mixR{from{right:-60cqw}}
+.chip{display:inline-block;padding:1.3cqw 2.6cqw;border-radius:99cqw;font:700 2.5cqw/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:1.6cqw}
+.legend{display:flex;gap:3.6cqw;flex-wrap:wrap;font:700 2.5cqw/1 var(--mono);text-transform:uppercase}
+.legend i{display:inline-block;width:2.8cqw;height:2.8cqw;border-radius:.6cqw;margin-right:1.2cqw;vertical-align:-.5cqw}
+.splitbar{display:flex;gap:1cqw;height:9cqw}
+.splitbar .fill{display:block;height:100%;width:0;min-width:0;border-radius:2.2cqw;transition:width 1.3s cubic-bezier(.2,.9,.2,1)}
+.splitbar.thin{height:3.2cqw}.splitbar.thin .fill{border-radius:1cqw}
+.splitlab{display:flex;justify-content:space-between;gap:3cqw;margin-top:1.8cqw;font-weight:600;font-size:3.8cqw;line-height:1.2}
+.vs-head{display:flex;justify-content:space-between}
+.vs{display:flex;flex-direction:column;gap:3.4cqw}
+.vsl{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;margin-bottom:1.2cqw;gap:2cqw}
+.vsl b{font-weight:800;font-size:6.2cqw;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.vsl b:last-child{text-align:right}
+.vsl span{font:700 2.5cqw/1 var(--mono);text-transform:uppercase;opacity:.7;text-align:center}
+.pre-s{font-size:3.7cqw !important;min-height:15cqw !important;padding:3.6cqw 4cqw !important}
+.persides{display:grid;grid-template-columns:1fr 1fr;gap:2.4cqw}
+.persides div{border-radius:3.6cqw;padding:3cqw 3.2cqw}
+.persides small{display:block;font:700 2.1cqw/1.2 var(--mono);text-transform:uppercase;opacity:.9}
+.persides b{display:block;font-weight:800;font-size:5cqw;line-height:1.02;margin:1.2cqw 0 .8cqw}
+.persides em{font:700 2.6cqw/1 var(--mono);font-style:normal;opacity:.85;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<button class="nav" id="navPrev" style="left:calc(50% - min(calc(100dvh - 28px),940px)*9/32 - 84px)" aria-label="Previous">&#8249;</button>
+<button class="nav" id="navNext" style="right:calc(50% - min(calc(100dvh - 28px),940px)*9/32 - 84px)" aria-label="Next">&#8250;</button>
+<main class="stage" id="stage">
+  <div class="bars" id="bars"></div>
+  <div class="chrome" id="chrome">
+    <span id="brandline">Claude × Hermes Wrapped</span>
+    <span class="btns">
+      <button id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24" id="icoPause"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="btnSound" aria-label="Sound"><svg viewBox="0 0 24 24" id="icoSound"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+    </span>
+  </div>
+  <div id="slides"></div>
+
+
+  <div class="paused-ind"><span>PAUSED</span></div>
+  <div class="grain"></div>
+</main>
+
+<script id="wrapped-data" type="application/json">/*__WRAPPED_DATA__*/null</script>
+<script>
+"use strict";
+/* ============================== data ============================== */
+const DEMO = null;
+const raw = document.getElementById('wrapped-data').textContent.trim();
+let D; try { D = JSON.parse(raw); } catch { D = null; }
+const params = new URLSearchParams(location.search);
+if (!D || !D.hermes) { document.body.innerHTML = '<p style="color:#fff;font:16px system-ui;padding:40px">No Claude × Hermes data in this file. Run wrapped.mjs with a Hermes history present.</p>'; throw new Error('no duo data'); }
+const MUTED_START = params.has('mute');
+const LOGO_DARK = "__AIS_LOGO_DARK__", LOGO_LIGHT = "__AIS_LOGO_LIGHT__";
+
+/* ============================== helpers ============================== */
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n || 0).toLocaleString('en-US');
+const short = n => { n = n || 0; const a = Math.abs(n);
+  if (a >= 1e12) return (n/1e12).toFixed(1).replace(/\.0$/,'')+'T';
+  if (a >= 1e9) return (n/1e9).toFixed(1).replace(/\.0$/,'')+'B';
+  if (a >= 1e6) return (n/1e6).toFixed(1).replace(/\.0$/,'')+'M';
+  if (a >= 1e4) return (n/1e3).toFixed(0)+'K';
+  return fmt(n); };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dt = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
+const dateLong = k => { const d = dt(k); return `${MONTHS[d.getMonth()]} ${d.getDate()}`; };
+const pct = x => { const p = x*100; return p >= 10 ? Math.round(p)+'%' : p >= 1 ? p.toFixed(1).replace(/\.0$/,'')+'%' : '<1%'; };
+const bigSize = (str, max = 46) => Math.min(max, 150 / Math.max(1, String(str).length));
+const plural = (n, w, ws) => `${fmt(n)} ${n === 1 ? w : (ws || w + 's')}`;
+const T = D.totals || {};
+const YEAR = D.year;
+
+/* ============================== palette ============================== */
+const P = {
+  cream:  {bg:'#F3EEE3', fg:'#161412', ac:'#E2653A', soft:'rgba(22,20,18,.08)'},
+  orange: {bg:'#E2653A', fg:'#FFF6EA', ac:'#161412', soft:'rgba(255,255,255,.16)'},
+  ink:    {bg:'#161412', fg:'#F3EEE3', ac:'#C8F43A', soft:'rgba(255,255,255,.08)'},
+  violet: {bg:'#6C4BFF', fg:'#FFF8EE', ac:'#C8F43A', soft:'rgba(255,255,255,.14)'},
+  pink:   {bg:'#FF7AB8', fg:'#161412', ac:'#161412', soft:'rgba(22,20,18,.1)'},
+  lime:   {bg:'#C8F43A', fg:'#161412', ac:'#6C4BFF', soft:'rgba(22,20,18,.09)'},
+  sky:    {bg:'#55C6F5', fg:'#161412', ac:'#E2653A', soft:'rgba(22,20,18,.09)'},
+  forest: {bg:'#0F3B2D', fg:'#A3F0C4', ac:'#FFC53D', soft:'rgba(163,240,196,.12)'},
+  sun:    {bg:'#FFC53D', fg:'#161412', ac:'#6C4BFF', soft:'rgba(22,20,18,.09)'},
+  night:  {bg:'#1A1240', fg:'#F3EEE3', ac:'#FF7AB8', soft:'rgba(255,255,255,.1)'},
+  hermes: {bg:'#2F4BFF', fg:'#FFF8EE', ac:'#FFC53D', soft:'rgba(255,255,255,.14)'},
+  midnight:{bg:'#0E1433', fg:'#F3EEE3', ac:'#2F4BFF', soft:'rgba(255,255,255,.08)'},
+  gold:   {bg:'#FFC53D', fg:'#161412', ac:'#2F4BFF', soft:'rgba(22,20,18,.09)'},
+};
+
+/* decorative shapes: cut-paper feel, never logos */
+function shapes(list) {
+  return `<div class="shapes">${list.map(s => {
+    const st = `left:${s.x}cqw;top:${s.y}cqh;width:${s.w}cqw;height:${s.w}cqw;--t:${s.t||14}s;--dx:${s.dx||3}cqw;--dy:${s.dy||-4}cqw;--rot:${s.r||18}deg;opacity:${s.o??1}`;
+    let svg = '';
+    if (s.k === 'circle') svg = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="${s.c}"/></svg>`;
+    if (s.k === 'ring') svg = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="${s.c}" stroke-width="12"/></svg>`;
+    if (s.k === 'half') svg = `<svg viewBox="0 0 100 100"><path d="M0 50a50 50 0 0 1 100 0z" fill="${s.c}"/></svg>`;
+    if (s.k === 'star') { let d=''; for(let i=0;i<16;i++){const r=i%2?22:50,a=i*Math.PI/8; d+=(i?'L':'M')+(50+r*Math.cos(a)).toFixed(1)+' '+(50+r*Math.sin(a)).toFixed(1);} svg = `<svg viewBox="0 0 100 100"><path d="${d}z" fill="${s.c}"/></svg>`; }
+    if (s.k === 'flower') { let d=''; for(let i=0;i<=72;i++){const a=i/72*Math.PI*2,r=40+10*Math.sin(a*6); d+=(i?'L':'M')+(50+r*Math.cos(a)).toFixed(1)+' '+(50+r*Math.sin(a)).toFixed(1);} svg = `<svg viewBox="0 0 100 100"><path d="${d}z" fill="${s.c}"/></svg>`; }
+    if (s.k === 'squiggle') svg = `<svg viewBox="0 0 200 60"><path d="M5 30q20-30 40 0t40 0 40 0 40 0 30 0" fill="none" stroke="${s.c}" stroke-width="14" stroke-linecap="round"/></svg>`;
+    if (s.k === 'stripes') svg = `<svg viewBox="0 0 100 100">${[0,1,2,3,4].map(i=>`<rect x="0" y="${i*20}" width="100" height="10" rx="5" fill="${s.c}"/>`).join('')}</svg>`;
+    if (s.k === 'pill') svg = `<svg viewBox="0 0 100 40"><rect width="100" height="40" rx="20" fill="${s.c}"/></svg>`;
+    if (s.k === 'grid') svg = `<svg viewBox="0 0 100 100">${Array.from({length:25},(_,i)=>`<circle cx="${10+(i%5)*20}" cy="${10+Math.floor(i/5)*20}" r="4" fill="${s.c}"/>`).join('')}</svg>`;
+    return `<div class="shape" style="${st}">${svg}</div>`;
+  }).join('')}</div>`;
+}
+
+/* ============================== music (all generated live, no samples) ============================== */
+const Music = (() => {
+  let ctx, master, comp, verbIn, delayIn, noise, timer, step = 0, nextT = 0, energy = 0, muted = MUTED_START, started = false;
+  const BPM = 112, SPB = 60 / BPM / 4, VOL = 0.5;
+  const f = n => 440 * Math.pow(2, (n - 69) / 12);
+  const CH = [[53,57,60,64],[52,55,60,62],[50,53,57,60],[50,53,58,62]]; // Fmaj7, C(add9), Dm7, Bbmaj7
+  const BASS = [41,36,38,34];
+  function init() {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ctx = new AC();
+    comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+    master = ctx.createGain(); master.gain.value = 0; master.connect(comp); comp.connect(ctx.destination);
+    const conv = ctx.createConvolver(); const len = ctx.sampleRate * 2.6; const ib = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ib.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 3); }
+    conv.buffer = ib; verbIn = ctx.createGain(); const vg = ctx.createGain(); vg.gain.value = .32; verbIn.connect(conv); conv.connect(vg); vg.connect(master);
+    const dl = ctx.createDelay(1); dl.delayTime.value = SPB * 3; const fb = ctx.createGain(); fb.gain.value = .3; const dg = ctx.createGain(); dg.gain.value = .22;
+    delayIn = ctx.createGain(); delayIn.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(dg); dg.connect(master);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random()*2-1;
+    return true;
+  }
+  const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
+  function noiseSrc(t, dur) { const s = ctx.createBufferSource(); s.buffer = noise; s.start(t, Math.random()); s.stop(t + dur); return s; }
+  function kick(t, v = 1, long = 0) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + .13 + long*.2); env(g, t, .003, .9*v, .32 + long); o.connect(g); g.connect(master); o.start(t); o.stop(t + .5 + long); }
+  function clap(t) { const s = noiseSrc(t, .3), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type='bandpass'; bp.frequency.value=1600; bp.Q.value=.9; env(g, t, .002, .35, .16); s.connect(bp); bp.connect(g); g.connect(master); g.connect(verbIn); }
+  function hat(t, v = 1) { const s = noiseSrc(t, .1), hp = ctx.createBiquadFilter(), g = ctx.createGain(); hp.type='highpass'; hp.frequency.value=7500; env(g, t, .001, .12*v, .045); s.connect(hp); hp.connect(g); g.connect(master); }
+  function bass(t, n, dur) { const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); o.type='sawtooth'; o.frequency.value=f(n); lp.type='lowpass'; lp.frequency.setValueAtTime(1300,t); lp.frequency.exponentialRampToValueAtTime(380,t+dur); env(g, t, .006, .2, dur); o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t+dur+.05); }
+  function pad(t, notes, dur, cut) { const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type='lowpass'; lp.frequency.value=cut; g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(.06,t+.7); g.gain.setValueAtTime(.06,t+dur-.3); g.gain.exponentialRampToValueAtTime(0.0001,t+dur+.6); lp.connect(g); g.connect(master); g.connect(verbIn);
+    notes.forEach(n => [-7, 7].forEach(dc => { const o = ctx.createOscillator(); o.type='sawtooth'; o.frequency.value=f(n); o.detune.value=dc; o.connect(lp); o.start(t); o.stop(t+dur+.7); })); }
+  function pluck(t, n, v = 1) { const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); o.type='triangle'; o.frequency.value=f(n); lp.type='lowpass'; lp.frequency.setValueAtTime(4200,t); lp.frequency.exponentialRampToValueAtTime(700,t+.25); env(g, t, .004, .11*v, .26); o.connect(lp); lp.connect(g); g.connect(master); g.connect(delayIn); o.start(t); o.stop(t+.35); }
+  function bell(t, n, v = 1) { [1, 2.01, 3.98].forEach((m, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f(n)*m; env(g, t, .004, (.07/(i+1))*v, 1.4/(i+1)); o.connect(g); g.connect(master); g.connect(verbIn); o.start(t); o.stop(t+1.6); }); }
+  function schedule(s, t) {
+    const bar = Math.floor(s/16) % 4, i = s % 16, E = energy;
+    if (E <= 0) return;
+    if (i === 0) pad(t, CH[bar], 16*SPB, 500 + E*650);
+    if (i % 2 === 0) { const ch = CH[bar]; pluck(t, ch[(i/2) % ch.length] + 12, E >= 3 ? .9 : .55); }
+    if (E >= 2 && (i === 0 || i === 8 || (E >= 3 && (i === 4 || i === 12)))) kick(t);
+    if (E >= 3 && (i === 4 || i === 12)) clap(t);
+    if (E >= 2 && i % 4 === 2) hat(t);
+    if (E >= 4 && i % 2 === 1) hat(t, .45);
+    if (E >= 2 && [0,3,6,8,11,14].includes(i)) bass(t, BASS[bar], SPB*1.7);
+  }
+  function tick() { if (!ctx) return; while (nextT < ctx.currentTime + .14) { schedule(step, nextT); nextT += SPB; step++; } }
+  return {
+    get on() { return started && !muted; },
+    get muted() { return muted; },
+    start() {
+      if (!started) { if (!init()) return; started = true; nextT = ctx.currentTime + .08; timer = setInterval(tick, 25); }
+      ctx.resume(); this.applyVol();
+    },
+    applyVol() { if (!ctx) return; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(muted ? 0 : VOL, t + .4); },
+    toggle() { muted = !muted; if (muted) this.applyVol(); else this.start(); return muted; },
+    suspend() { ctx && ctx.suspend(); }, resume() { ctx && started && ctx.resume(); },
+    setEnergy(e) { energy = e; },
+    riser(dur) { if (!ctx) return; const t = ctx.currentTime + .02; const s = noiseSrc(t, dur), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type='bandpass'; bp.Q.value=3; bp.frequency.setValueAtTime(300,t); bp.frequency.exponentialRampToValueAtTime(6000,t+dur); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(.22,t+dur); g.gain.linearRampToValueAtTime(0,t+dur+.05); s.connect(bp); bp.connect(g); g.connect(master);
+      for (let k = 0; k < dur / .25; k++) { const tt = t + dur - (k * k * .02 + k * .05); if (tt > t) hat(tt, .6); } },
+    impact() { if (!ctx) return; const t = ctx.currentTime + .02; kick(t, 1.3, .8); const s = noiseSrc(t, 2), hp = ctx.createBiquadFilter(), g = ctx.createGain(); hp.type='highpass'; hp.frequency.value=2500; env(g, t, .002, .22, 1.6); s.connect(hp); hp.connect(g); g.connect(master); g.connect(verbIn);
+      [65,69,72,77].forEach((n, i) => bell(t + i*.07, n, .9)); step = Math.ceil(step/16)*16; nextT = Math.max(nextT, t + .05); },
+    sparkle() { if (!ctx) return; const t = ctx.currentTime + .02; [72,76,79,84].forEach((n,i) => bell(t + i*.09, n, .7)); },
+    tap() { if (!ctx || muted) return; const t = ctx.currentTime; const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 1800; env(g, t, .001, .03, .03); o.connect(g); g.connect(master); o.start(t); o.stop(t + .06); },
+  };
+})();
+
+/* ============================== duo: Claude Code (side A) + Hermes (side B) ============================== */
+const C = D.code || null, HS = D.hermes || null, HX = (HS && HS.extra) || {}, SP = D.split || {};
+const CT = (C && C.totals) || {}, HT = (HS && HS.totals) || {};
+const CLAY = '#E2653A', HBLUE = '#2F4BFF', GOLD = '#FFC53D', INK = '#161412', CREAM = '#F3EEE3';
+const S = [];
+const add = (o) => S.push(Object.assign({ dur: 7500, energy: 2 }, o));
+const firstName = D.name && D.name !== 'You' ? D.name : null;
+const hours = T.activeHours || 0;
+const useMin = hours < 2, timeN = useMin ? Math.max(1, T.minutes || Math.round(hours * 60)) : hours, timeU = useMin ? 'minutes' : 'hours';
+const hrs = n => `${fmt(n)} ${n === 1 ? 'hour' : 'hours'}`;
+const channelNames = (HX.channels || []).filter(c => c.prompts >= 3).map(c => c.name);
+const listJoin = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+
+function vinyl(label, sub, col, txt, cls = '') {
+  const grooves = [90, 84, 78, 72, 66, 60, 54, 48].map(r => `<circle cx="100" cy="100" r="${r}" fill="none" stroke="rgba(255,255,255,.075)" stroke-width="1.1"/>`).join('');
+  return `<svg viewBox="0 0 200 200" class="vinyl ${cls}"><circle cx="100" cy="100" r="99" fill="#121110"/>${grooves}
+    <path d="M40 30 A99 99 0 0 1 170 40" stroke="rgba(255,255,255,.16)" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <circle cx="100" cy="100" r="38" fill="${col}"/>
+    <text x="100" y="97" text-anchor="middle" fill="${txt}" style="font:800 12px var(--display);letter-spacing:-.3px">${label}</text>
+    <text x="100" y="111" text-anchor="middle" fill="${txt}" opacity=".8" style="font:700 6.2px var(--mono);letter-spacing:1px">${sub}</text>
+    <circle cx="100" cy="100" r="3.2" fill="#121110"/></svg>`;
+}
+const chip = (txt, bg, fg) => `<span class="chip" style="background:${bg};color:${fg}">${txt}</span>`;
+const sideTag = (side) => side === 'A' ? chip('Side A · Claude Code', CLAY, INK) : chip('Side B · Hermes', HBLUE, CREAM);
+
+// 1. Cover
+add({ id: 'cover', theme: 'sun', dur: 0, energy: 0, html: () => `
+  <div class="cover-discs">${vinyl('CLAUDE', 'SIDE A · CODE', CLAY, INK, 'd1')}${vinyl('HERMES', 'SIDE B · AGENT', HBLUE, CREAM, 'd2')}</div>
+  <div class="content">
+    <div class="kicker a" style="--d:.1s">${firstName ? esc(firstName) + ', this is' : 'This is'}</div>
+    <div class="h1 a mt1" style="--d:.2s;font-size:16.5cqw">Your ${YEAR}<br>Claude <span style="color:${HBLUE}">×</span><br>Hermes<br>Wrapped</div>
+    <div class="spacer"></div>
+    <div class="body a" style="--d:.45s;max-width:38cqw">Two agents. One year. Both sides of the record.</div>
+    <div class="a mt2" style="--d:.7s"><button class="start" id="startBtn"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>Drop the needle</button></div>
+    <div class="small a mt2" style="--d:.9s;max-width:60cqw">Sound on. Made from the Claude Code and Hermes history on this computer. Nothing leaves it.</div>
+  </div>` });
+
+// 2. Intro
+add({ id: 'intro', theme: 'ink', dur: 7000, energy: 1, html: () => `
+  ${shapes([{k:'circle',x:62,y:-8,w:60,c:CLAY,t:16,o:.9},{k:'circle',x:-14,y:70,w:52,c:HBLUE,t:19,o:.9},{k:'star',x:74,y:76,w:22,c:GOLD,t:22,r:90}])}
+  <div class="content" style="justify-content:center">
+    <div class="h1 a" style="--d:.15s">${YEAR} had two soundtracks.</div>
+    ${C ? `<div class="h3 a mt3" style="--d:1.1s"><span style="color:${CLAY}">Claude Code</span> played in your terminal${C.coverage?.firstDay ? ' from ' + dateLong(C.coverage.firstDay) : ''}.</div>` : ''}
+    <div class="h3 a mt2" style="--d:1.9s"><span style="color:#8FA2FF">Hermes</span> played everywhere else${channelNames.length ? ': ' + esc(listJoin(channelNames.slice(0, 2))) : ''}${HX.cron?.runs ? ', and on a schedule' : ''}.</div>
+    <div class="body a mt3" style="--d:2.8s;opacity:.8">Let's play both sides.</div>
+  </div>` });
+
+// 3. First prompts, one per side
+{
+  const fa = C?.firstPrompt, fb = HS?.firstPrompt;
+  if (fa || fb) add({ id: 'first', theme: 'ink', dur: 10500, energy: 1, html: () => `
+    ${shapes([{k:'grid',x:66,y:4,w:32,c:GOLD,o:.45}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">Where it started</div>
+      <div class="h2 a mt1" style="--d:.2s">The first thing you said to each of them.</div>
+      ${fa ? `<div class="a mt3" style="--d:.5s">${sideTag('A')} <span class="small">${dateLong(fa.date)}${fa.project ? ' · ' + esc(fa.project) : ''}</span></div>
+      <div class="term a mt1" style="--d:.6s"><div class="top"><i></i><i></i><i></i></div><pre class="pre-s"><span style="color:${CLAY}">&gt; </span><span id="typedA"></span><span class="cur" id="curA"></span></pre></div>` : ''}
+      ${fb ? `<div class="a mt2" style="--d:.8s">${sideTag('B')} <span class="small">${dateLong(fb.date)}${fb.project ? ' · ' + esc(fb.project) : ''}</span></div>
+      <div class="term a mt1" style="--d:.9s"><div class="top" style="background:#1b2250"><i></i><i></i><i></i></div><pre class="pre-s"><span style="color:#8FA2FF">&gt; </span><span id="typedB"></span><span class="cur" id="curB" style="background:#8FA2FF;visibility:hidden"></span></pre></div>` : ''}
+      <div class="spacer"></div>
+      <div class="body a" style="--d:1.4s">${D.coverage?.partial ? 'As far back as your history goes. ' : ''}Everything after started here.</div>
+    </div>`,
+    enter(el) {
+      clearInterval(this._a); clearInterval(this._b); clearTimeout(this._w);
+      const type = (sel, txt, after) => { const out = el.querySelector(sel); if (!out) { after && after(); return null; } out.textContent = ''; const s = txt.length > 120 ? txt.slice(0, 117) + '...' : txt; let i = 0;
+        const t = setInterval(() => { out.textContent = s.slice(0, ++i); if (i >= s.length) { clearInterval(t); after && after(); } }, Math.max(18, Math.min(60, 1500 / s.length))); return t; };
+      const cb = el.querySelector('#curB'); if (cb) cb.style.visibility = 'hidden';
+      this._w = setTimeout(() => { this._a = type('#typedA', fa?.text || '', () => { const ca = el.querySelector('#curA'); if (ca && fb) ca.style.visibility = 'hidden'; if (cb) cb.style.visibility = 'visible'; this._b = type('#typedB', fb?.text || ''); }); }, 900);
+      const ca = el.querySelector('#curA'); if (ca) ca.style.visibility = 'visible';
+    } });
+}
+
+// 4. Days: twelve calendars, colored by which side you showed up on
+add({ id: 'days', theme: 'cream', dur: 9000, energy: 2, html: () => {
+  const mix = SP.dayMix || {};
+  const vals = Object.values(mix).map(([c, h]) => c + h).sort((a, b) => a - b); const q = p => vals[Math.floor(p * (vals.length - 1))] || 1;
+  const q1 = q(.33), q2 = q(.66);
+  const col = k => { const m = mix[k]; if (!m) return 'rgba(22,20,18,.08)'; const [c, h] = m; const base = c && h ? INK : c ? CLAY : HBLUE; const v = c + h; const o = v <= q1 ? .5 : v <= q2 ? .78 : 1; return `${base};opacity:${o}`; };
+  const months = MONTHS.map((mn, m) => { const first = new Date(YEAR, m, 1), days = new Date(YEAR, m + 1, 0).getDate(); const cells = [];
+    for (let i = 0; i < first.getDay(); i++) cells.push('<i style="visibility:hidden"></i>');
+    for (let d = 1; d <= days; d++) { const k = `${YEAR}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; cells.push(`<i style="--d:${(0.5 + m*0.1 + d*0.005).toFixed(3)}s;background:${col(k)}"></i>`); }
+    return `<div class="mon"><div class="mn">${mn.slice(0,3)}</div><div class="cal">${cells.join('')}</div></div>`; }).join('');
+  return `<div class="content">
+    <div class="kicker a" style="--d:.1s">Showing up</div>
+    <div class="h1 a mt1" style="--d:.2s">You showed up on <span style="color:${CLAY}">${fmt(T.activeDays)}</span> days.</div>
+    <div class="months mt3">${months}</div>
+    <div class="legend a mt2" style="--d:1.6s"><span><i style="background:${CLAY}"></i>Claude Code ${fmt(SP.codeOnlyDays || 0)}</span><span><i style="background:${HBLUE}"></i>Hermes ${fmt(SP.hermesOnlyDays || 0)}</span><span><i style="background:${INK}"></i>Both ${fmt(SP.bothDays || 0)}</span></div>
+    <div class="spacer"></div>
+    ${T.longestStreak > 1 ? `<div class="h3 a" style="--d:2.2s">Longest streak: ${plural(T.longestStreak, 'day')} in a row${T.streakEnd ? ', ending ' + dateLong(T.streakEnd) : ''}.</div>` : ''}
+  </div>`; } });
+
+// 5. Quiz
+{
+  const useHours = hours >= 5;
+  const actual = useHours ? hours : (T.prompts || 0);
+  const nice = n => { if (n < 10) return Math.max(1, Math.round(n)); const p = Math.pow(10, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; };
+  let opts = [actual, nice(actual * 0.38), nice(actual * 2.6)];
+  if (new Set(opts).size < 3) opts = [actual, actual + 7, Math.max(1, Math.round(actual / 3))];
+  opts = opts.map(v => ({ v, right: v === actual })).sort(() => Math.random() - .5);
+  add({ id: 'quiz', theme: 'violet', dur: 0, energy: 2, quiz: true, html: () => `
+    ${shapes([{k:'star',x:72,y:38,w:30,c:'#C8F43A',t:22,r:90},{k:'ring',x:-22,y:34,w:36,c:'#FF7AB8'}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">Quick game</div>
+      <div class="h2 a mt1" style="--d:.2s">How many ${useHours ? 'hours do you think you spent with Claude Code and Hermes' : 'prompts do you think you sent'} this year?</div>
+      <div class="spacer"></div>
+      <div class="opts">${opts.map((o, i) => `<button class="opt a" style="--d:${.5 + i*.15}s" data-right="${o.right}"><span>${fmt(o.v)}</span><span class="mark"></span></button>`).join('')}</div>
+      <div class="h3 mt2" id="quizMsg" style="min-height:8cqw"></div>
+    </div>`,
+    enter(el) { el.querySelectorAll('.opt').forEach(b => { b.classList.remove('right', 'wrong'); b.disabled = false; b.querySelector('.mark').textContent = ''; b.onclick = (e) => {
+      e.stopPropagation(); if (el.dataset.done) return; el.dataset.done = 1; const ok = b.dataset.right === 'true';
+      el.querySelectorAll('.opt').forEach(x => { if (x.dataset.right === 'true') { x.classList.add('right'); x.querySelector('.mark').textContent = '✓'; } else x.classList.add('wrong'); });
+      el.querySelector('#quizMsg').textContent = ok ? 'Nailed it. You know yourself.' : 'Not quite. Here is the real number.';
+      ok ? Music.sparkle() : Music.tap(); Player.resumeAfter(2400); }; }); delete el.dataset.done; el.querySelector('#quizMsg').textContent = ''; } });
+}
+
+// 6. Hours, split by side
+{
+  const ch = CT.activeHours || 0, hh = HT.activeHours || 0, tot = Math.max(1, ch + hh);
+  add({ id: 'hours', theme: 'pink', dur: 9000, energy: 3, cue: 'impact', html: () => `
+    ${shapes([{k:'circle',x:30,y:22,w:100,c:'#FF9ECB',t:16},{k:'star',x:74,y:13,w:20,c:INK,r:90}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">Time well spent</div>
+      <div class="spacer"></div>
+      <div class="h2 a" style="--d:.2s">You spent</div>
+      <div class="big a" style="--d:.35s;font-size:${bigSize(fmt(timeN))}cqw" data-count="${timeN}">0</div>
+      <div class="h2 a" style="--d:.5s">${timeU} with your agents.</div>
+      ${C ? `<div class="splitbar a mt3" style="--d:1.2s"><span class="fill" data-w="${Math.max(3, ch / tot * 100)}" style="background:${CLAY}"></span><span class="fill" data-w="${Math.max(3, hh / tot * 100)}" style="background:${HBLUE}"></span></div>
+      <div class="splitlab a" style="--d:1.3s"><span><b>${hrs(ch)}</b> Claude Code</span><span style="text-align:right"><b>${hrs(hh)}</b> Hermes</span></div>` : ''}
+      <div class="spacer"></div>
+      ${SP.overlapHours ? `<div class="body a" style="--d:2s">For ${hrs(SP.overlapHours)} both were running at once.</div>` : ''}
+      ${SP.agentHours > hours * 1.1 ? `<div class="body a mt1" style="--d:2.5s">Count every parallel session, subagent and cron job, and your agents logged <b>${hrs(SP.agentHours)}</b> of work.</div>` : ''}
+    </div>` });
+}
+
+/* ---------- Side A: Claude Code ---------- */
+function sideIntro(side, t, cov, extraLine) {
+  const A_ = side === 'A';
+  return { id: 'side' + side, theme: A_ ? 'orange' : 'hermes', dur: 6500, energy: 2, cue: 'riser', html: () => `
+    <div class="side-disc">${A_ ? vinyl('CLAUDE', 'SIDE A · CODE', CREAM, INK) : vinyl('HERMES', 'SIDE B · AGENT', GOLD, INK)}</div>
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">Side ${side}</div>
+      <div class="h1 a mt1" style="--d:.25s;font-size:17cqw">${A_ ? 'Claude<br>Code' : 'Hermes'}</div>
+      <div class="spacer"></div>
+      <div class="tiles">
+        <div class="tile pop" style="--d:.8s;background:${INK};color:${CREAM}"><b data-count="${t.prompts}">0</b><span>prompts</span></div>
+        <div class="tile pop" style="--d:.95s;background:${A_ ? CREAM : GOLD};color:${INK}"><b>${fmt(t.activeHours)}</b><span>hours together</span></div>
+        <div class="tile pop" style="--d:1.1s;background:${A_ ? CREAM : GOLD};color:${INK}"><b>${fmt(t.activeDays)}</b><span>days active</span></div>
+        <div class="tile pop" style="--d:1.25s;background:${INK};color:${CREAM}"><b>${fmt(t.sessions)}</b><span>sessions</span></div>
+      </div>
+      <div class="body a mt2" style="--d:1.6s">${extraLine}</div>
+    </div>` };
+}
+function modelSlide(id, src, theme, accent) {
+  const ms = src.models || []; const tm = ms[0]; if (!tm) return;
+  const others = ms.slice(1, 5), maxShare = tm.share || 1;
+  add({ id, theme, dur: 8500, energy: 4, cue: 'impact', html: () => `
+    ${shapes([{k:'star',x:46,y:4,w:66,c:'#FFFFFF',t:26,r:120,o:.5},{k:'circle',x:-16,y:44,w:34,c:accent}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">${src === C ? 'Side A' : 'Side B'} · Top model</div>
+      <div class="big pop" style="--d:.25s;font-size:${bigSize(tm.name.split(' ').reduce((a, w) => w.length > a.length ? w : a, ''), 40)}cqw;margin-top:4cqw;line-height:.86">${tm.name.split(' ').map(esc).join('<br>')}</div>
+      <div class="h3 a mt2" style="--d:.8s">${pct(tm.share)} of everything ${src === C ? 'Claude Code' : 'Hermes'} did for you ran on ${esc(tm.name)}.</div>
+      <div class="spacer"></div>
+      ${others.length ? `<div class="kicker a" style="--d:1.4s">The rest of the lineup</div>
+      <div class="rank mt1">${others.map((m, i) => `<div class="barrow a" style="--d:${1.5 + i*.15}s"><span class="lab">${i+2}. ${esc(m.name)}</span><span class="track" style="background:rgba(22,20,18,.1)"><span class="fill" data-w="${Math.max(4, m.share / maxShare * 100)}" style="background:${INK}"></span></span><span class="val">${pct(m.share)}</span></div>`).join('')}</div>` : ''}
+    </div>` });
+}
+const toolLabel = n => ({ MCP: 'Connectors', Task: 'Subagents', Agent: 'Subagents', terminal: 'terminal', execute_code: 'execute_code' }[n] || n);
+
+if (C) {
+  add(sideIntro('A', CT, C.coverage, `${plural(CT.projects || 0, 'project')}${CT.commits ? ', ' + plural(CT.commits, 'commit') : ''}${CT.linesWritten ? ', ' + short(CT.linesWritten) + ' lines written' : ''}.`));
+  modelSlide('modelA', C, 'sun', '#6C4BFF');
+  const projs = (C.projects || []).filter(p => p.name && p.name.length > 1);
+  const ph = h => h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : fmt(h) + ' hours';
+  if (projs.length > 1) {
+    const [p1, ...rest] = projs;
+    add({ id: 'projectsA', theme: 'cream', dur: 8000, energy: 3, html: () => `
+      ${shapes([{k:'flower',x:66,y:-6,w:44,c:CLAY,t:20}])}
+      <div class="content">
+        <div class="kicker a" style="--d:.1s">Side A · Top projects</div>
+        <div class="h2 a mt1" style="--d:.2s">The folders you kept coming back to.</div>
+        <div class="hero1 a mt3" style="--d:.5s;background:${INK};color:${CREAM}">
+          <div class="disc" style="background:${CLAY};color:${INK}">1</div>
+          <div style="min-width:0"><div class="h2" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p1.name)}</div><div class="small" style="opacity:.8">${ph(p1.hours)} &#183; ${plural(p1.sessions, 'session')}</div></div>
+        </div>
+        <div class="rank">${rest.map((p, i) => `<div class="row slideL" style="--d:${.9 + i*.15}s"><span class="n">${i+2}</span><span class="t"><b>${esc(p.name)}</b><small>${ph(p.hours)} &#183; ${plural(p.prompts, 'prompt')}</small></span></div>`).join('')}</div>
+      </div>` });
+  }
+  {
+    const tl = (C.tools || []).slice(0, 5), max = tl[0]?.count || 1;
+    const list = (C.skills || []).length ? C.skills : (C.slash || []);
+    const mcp = (C.mcp || []).filter(m => !/^ccd_/.test(m.name)).slice(0, 4);
+    if (tl.length) add({ id: 'toolsA', theme: 'forest', dur: 9000, energy: 3, html: () => `
+      
+      <div class="content">
+        <div class="kicker a" style="--d:.1s">Side A · The toolbox</div>
+        <div class="h2 a mt1" style="--d:.2s">Claude Code reached for <span style="color:${GOLD}">${esc(toolLabel(tl[0].name))}</span> ${short(tl[0].count)} times.</div>
+        <div class="rank mt3">${tl.map((t, i) => `<div class="barrow a" style="--d:${.6 + i*.12}s"><span class="lab">${esc(toolLabel(t.name))}</span><span class="track" style="background:rgba(163,240,196,.1)"><span class="fill" data-w="${Math.max(3, t.count / max * 100)}" style="background:${i ? '#A3F0C4' : GOLD}"></span></span><span class="val">${short(t.count)}</span></div>`).join('')}</div>
+        <div class="spacer"></div>
+        ${list.length ? `<div class="kicker a" style="--d:1.4s">${(C.skills || []).length ? 'Skills' : 'Commands'} on repeat</div><div class="chips a mt1" style="--d:1.5s">${list.slice(0, 5).map(s => chip('/' + esc(s.name) + ' ×' + s.count, 'rgba(163,240,196,.14)', '#A3F0C4')).join('')}</div>` : ''}
+        ${mcp.length ? `<div class="kicker a mt2" style="--d:1.7s">Connectors</div><div class="chips a mt1" style="--d:1.8s">${mcp.map(s => chip(esc(s.name) + ' ×' + short(s.count), GOLD, INK)).join('')}</div>` : ''}
+      </div>` });
+  }
+}
+
+/* ---------- Side B: Hermes ---------- */
+if (HS) {
+  add(sideIntro('B', HT, HS.coverage, `Since ${HX.firstSession ? dateLong(HX.firstSession) : dateLong(HS.coverage.firstDay)}. ${short(HT.claudeWords)} words written back to you.`));
+  // where you talk to it
+  {
+    const chs = (HX.channels || []).filter(c => c.prompts >= 3).slice(0, 4); const max = Math.max(1, ...chs.map(c => c.prompts));
+    if (chs.length) add({ id: 'channels', theme: 'midnight', dur: 9000, energy: 3, html: () => `
+      ${shapes([{k:'ring',x:64,y:-6,w:46,c:HBLUE,t:14,o:.8},{k:'circle',x:-18,y:78,w:40,c:GOLD,o:.25}])}
+      <div class="content">
+        <div class="kicker a" style="--d:.1s">Side B · Where you talk</div>
+        <div class="h2 a mt1" style="--d:.2s">Hermes is not a place. It's wherever you are.</div>
+        <div class="rank mt3">${chs.map((c, i) => `<div class="barrow a" style="--d:${.6 + i*.14}s"><span class="lab">${esc(c.name)}</span><span class="track" style="background:rgba(255,255,255,.08)"><span class="fill" data-w="${Math.max(3, c.prompts / max * 100)}" style="background:${i ? '#8FA2FF' : GOLD}"></span></span><span class="val">${short(c.prompts)}</span></div>`).join('')}</div>
+        <div class="small a mt1" style="--d:1.2s">prompts per channel</div>
+        <div class="spacer"></div>
+        <div class="tiles">
+          ${HX.voiceNotes ? `<div class="tile pop" style="--d:1.4s;background:${GOLD};color:${INK}"><b data-count="${HX.voiceNotes}">0</b><span>voice notes you sent instead of typing</span></div>` : ''}
+          ${HX.documents ? `<div class="tile pop" style="--d:1.55s;background:${HBLUE};color:${CREAM}"><b data-count="${HX.documents}">0</b><span>files you dropped into the chat</span></div>` : ''}
+        </div>
+      </div>` });
+  }
+  // autopilot
+  if (HX.cron?.runs) {
+    const cj = HX.cron;
+    add({ id: 'autopilot', theme: 'gold', dur: 9500, energy: 4, cue: 'impact', html: () => `
+      ${shapes([{k:'ring',x:80,y:-5,w:36,c:HBLUE,t:9,o:.85}])}
+      <div class="content">
+        <div class="kicker a" style="--d:.1s">Side B · Autopilot</div>
+        <div class="h2 a mt1" style="--d:.2s">While you were busy, Hermes ran</div>
+        <div class="big a" style="--d:.35s;font-size:${bigSize(fmt(cj.runs), 34)}cqw" data-count="${cj.runs}">0</div>
+        <div class="h2 a" style="--d:.5s">scheduled jobs on its own.</div>
+        <div class="body a mt2" style="--d:1s">${plural(cj.jobCount, 'cron job')}, ${plural(cj.days, 'day')}, ${hrs(Math.round(cj.hours))} of unattended work${HX.subagentSessions ? `. Plus ${plural(HX.subagentSessions, 'subagent')} it spun up for you` : ''}.</div>
+        <div class="spacer"></div>
+        <div class="kicker a" style="--d:1.4s">Most-run jobs</div>
+        <div class="rank mt1">${cj.jobs.slice(0, 4).map((j, i) => `<div class="row slideL" style="--d:${1.5 + i*.13}s"><span class="n" style="font-size:5.4cqw">${i+1}</span><span class="t"><b style="font-size:4.6cqw">${esc(j.name)}</b><small>${plural(j.count, 'run')}</small></span></div>`).join('')}</div>
+      </div>` });
+  }
+  modelSlide('modelB', HS, 'sky', HBLUE);
+  // skills you taught it + toolbox
+  {
+    const sk = (HS.skills || []).slice(0, 5); const tl = (HS.tools || []).slice(0, 5), max = tl[0]?.count || 1;
+    if (sk.length || tl.length) add({ id: 'skillsB', theme: 'hermes', dur: 9500, energy: 3, html: () => `
+      
+      <div class="content">
+        <div class="kicker a" style="--d:.1s">Side B · On repeat</div>
+        ${sk.length ? `<div class="h2 a mt1" style="--d:.2s">/${esc(sk[0].name)} was Hermes's song of the year.</div>
+        <div class="rank mt2">${sk.map((s, i) => `<div class="row slideL" style="--d:${.5 + i*.13}s"><span class="n" style="color:${GOLD};font-size:5.6cqw">${i+1}</span><span class="t"><b style="font-size:4.8cqw">/${esc(s.name)}</b><small>played ${plural(s.count, 'time')}</small></span></div>`).join('')}</div>` : ''}
+        <div class="spacer"></div>
+        ${HX.skillsCreated || HX.skillsEdited ? `<div class="h3 a" style="--d:1.4s">You taught it ${plural(HX.skillsCreated, 'new skill')}${HX.skillsEdited ? ' and sharpened ' + fmt(HX.skillsEdited) + ' more' : ''}${HX.memoryWrites ? '. It saved ' + plural(HX.memoryWrites, 'memory', 'memories') + ' about you' : ''}.</div>` : ''}
+        ${tl.length ? `<div class="chips a mt2" style="--d:1.7s">${tl.map(t => chip(esc(t.name) + ' ×' + short(t.count), 'rgba(255,255,255,.14)', CREAM)).join('')}</div>` : ''}
+      </div>` });
+  }
+}
+
+/* ---------- The Mix ---------- */
+if (C && HS) {
+  add({ id: 'mix', theme: 'violet', dur: 5200, energy: 2, cue: 'riser', html: () => `
+    <div class="mix-discs">${vinyl('CLAUDE', 'SIDE A', CLAY, INK, 'd1')}${vinyl('HERMES', 'SIDE B', HBLUE, CREAM, 'd2')}</div>
+    <div class="content" style="justify-content:flex-end">
+      <div class="kicker a" style="--d:.2s">The Mix</div>
+      <div class="h1 a mt1" style="--d:.4s">Both sides, one record.</div>
+      <div class="h3 a mt2" style="--d:1.2s">Head to head first.</div>
+    </div>` });
+  // versus
+  const rows = [
+    ['Prompts', CT.prompts, HT.prompts, fmt], ['Hours', CT.activeHours, HT.activeHours, fmt], ['Active days', CT.activeDays, HT.activeDays, fmt],
+    ['Tool calls', CT.toolCalls, HT.toolCalls, short], ['Words to you', CT.claudeWords, HT.claudeWords, short], ['Tokens', CT.tokens, HT.tokens, short],
+    ['API value', C.value?.usd, HS.value?.usd, v => '$' + fmt(v)],
+  ].filter(r => (r[1] || 0) + (r[2] || 0) > 0);
+  const winsA = rows.filter(r => (r[1] || 0) > (r[2] || 0)).length, winsB = rows.filter(r => (r[2] || 0) > (r[1] || 0)).length;
+  add({ id: 'versus', theme: 'cream', dur: 10000, energy: 3, html: () => `
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The Mix · Head to head</div>
+      <div class="h2 a mt1" style="--d:.2s">${winsA === winsB ? 'Dead even.' : (winsA > winsB ? 'Claude Code' : 'Hermes') + ` takes ${Math.max(winsA, winsB)} of ${rows.length} rounds.`}</div>
+      <div class="vs-head a mt3" style="--d:.4s">${chip('Claude Code', CLAY, INK)}${chip('Hermes', HBLUE, CREAM)}</div>
+      <div class="vs mt1">${rows.map(([l, a, b, f], i) => { const t = Math.max(1, (a || 0) + (b || 0)); return `<div class="vsrow a" style="--d:${.6 + i*.14}s">
+        <div class="vsl"><b style="${(a||0) >= (b||0) ? '' : 'opacity:.55'}">${f(a || 0)}</b><span>${l}</span><b style="${(b||0) >= (a||0) ? '' : 'opacity:.55'}">${f(b || 0)}</b></div>
+        <div class="splitbar thin"><span class="fill" data-w="${Math.max(2, (a||0) / t * 100)}" style="background:${CLAY}"></span><span class="fill" data-w="${Math.max(2, (b||0) / t * 100)}" style="background:${HBLUE}"></span></div></div>`; }).join('')}</div>
+    </div>` });
+}
+
+// Clock: stacked radial, both sides
+{
+  const hc = SP.clock?.code || new Array(24).fill(0), hh = SP.clock?.hermes || new Array(24).fill(0);
+  const tot = hc.map((v, i) => v + hh[i]); const mx = Math.max(1, ...tot); const ph = D.clock?.peakHour ?? 12;
+  const wd = D.weekdays || []; const topDay = wd.length ? DAYS[wd.indexOf(Math.max(...wd))] : null;
+  const seg = (h, from, len, color, delay) => { if (len <= 0) return ''; const a = (h / 24) * Math.PI * 2 - Math.PI / 2; const r0 = 22 + from, r1 = 22 + from + len;
+    return `<line x1="${50 + r0*Math.cos(a)}" y1="${50 + r0*Math.sin(a)}" x2="${50 + r1*Math.cos(a)}" y2="${50 + r1*Math.sin(a)}" stroke="${color}" stroke-width="3.4" stroke-linecap="round" class="pop" style="--d:${delay}s;transform-origin:50px 50px"/>`; };
+  const bars = tot.map((_, h) => { const lc = hc[h] / mx * 24, lh = hh[h] / mx * 24; const dl = (.6 + h*.04).toFixed(2);
+    return seg(h, 0, lc, CLAY, dl) + seg(h, lc + (lc > 0 && lh > 0 ? 1.2 : 0), lh, '#8FA2FF', dl); }).join('');
+  add({ id: 'clock', theme: 'night', dur: 8500, energy: 2, html: () => `
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The Mix · Your clock</div>
+      <div class="h1 a mt1" style="--d:.2s">You're ${/^[aeiou]/i.test(D.clock?.label || 'Builder') ? 'an' : 'a'} <span style="color:#FF7AB8">${esc(D.clock?.label || 'Builder')}</span>.</div>
+      <svg viewBox="0 0 100 100" class="mt2" style="width:74cqw;align-self:center;overflow:visible">${bars}
+        <text x="50" y="47" text-anchor="middle" fill="${CREAM}" style="font:800 7px var(--display)">${esc(D.clock?.peakLabel || '')}</text>
+        <text x="50" y="56" text-anchor="middle" fill="${CREAM}" opacity=".7" style="font:500 3.2px var(--mono)">PEAK HOUR</text>
+        ${[['12a',50,1.5],['6a',99,51],['12p',50,100],['6p',1,51]].map(([t,x,y]) => `<text x="${x}" y="${y}" text-anchor="middle" fill="${CREAM}" opacity=".55" style="font:500 3px var(--mono)">${t}</text>`).join('')}
+      </svg>
+      <div class="legend a mt1" style="--d:1.4s;justify-content:center"><span><i style="background:${CLAY}"></i>Claude Code${C ? ' · peak ' + esc(C.clock.peakLabel) : ''}</span><span><i style="background:#8FA2FF"></i>Hermes · peak ${esc(HS?.clock.peakLabel || '')}</span></div>
+      <div class="spacer"></div>
+      ${topDay ? `<div class="h3 a" style="--d:1.8s">Your busiest day of the week: ${topDay}.</div>` : ''}
+    </div>` });
+}
+
+// Genres (combined), with each side's top genre
+if ((D.useCases || []).length) {
+  const uc = D.useCases.filter(u => u.name !== 'Everything else').slice(0, 6);
+  const top1 = uc[0] || D.useCases[0];
+  const topOf = src => (src?.useCases || []).find(u => u.name !== 'Everything else')?.name;
+  const cols = [INK, '#6C4BFF', CLAY, '#FFF6EA', HBLUE, '#55C6F5'];
+  const fg = ['#FF7AB8', '#FFF8EE', INK, INK, CREAM, INK];
+  const W = 84, H = 84; let circles = [];
+  const tot = uc.reduce((a, u) => a + u.share, 0) || 1;
+  for (let scale = 1.0; scale > .3; scale -= .05) {
+    circles = []; let ok = true;
+    uc.forEach((u, i) => { if (!ok) return; const r = Math.max(8.5, Math.sqrt(u.share / tot) * 44 * scale); let best = null;
+      for (let a = 0; a < 6000 && !best; a++) { const ang = a * .23, rad = a * .012; const x = W/2 + Math.cos(ang) * rad, y = H/2 + Math.sin(ang) * rad;
+        if (x - r < 0 || x + r > W || y - r < 0 || y + r > H) continue;
+        if (circles.every(c => Math.hypot(c.x - x, c.y - y) >= c.r + r + 1)) best = { x, y, r }; }
+      if (best) circles.push({ ...best, u, i }); else ok = false; });
+    if (ok) break; }
+  const ta = topOf(C), tb = topOf(HS);
+  add({ id: 'usecases', theme: 'pink', dur: 9000, energy: 3, html: () => `
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The Mix · Your genres</div>
+      <div class="h2 a mt1" style="--d:.2s">Top genre across both: ${esc(top1.name)}.</div>
+      <div style="position:relative;width:${W}cqw;height:${H}cqw;margin-top:3cqw">${circles.map(c => `<div class="pop" style="--d:${.6 + c.i*.15}s;position:absolute;left:${c.x - c.r}cqw;top:${c.y - c.r}cqw;width:${2*c.r}cqw;height:${2*c.r}cqw;border-radius:50%;background:${cols[c.i]};color:${fg[c.i]};display:grid;place-items:center;text-align:center;padding:1.5cqw"><div><div style="font-weight:800;font-size:${Math.max(3, c.r/3.2)}cqw;line-height:1">${pct(c.u.share)}</div><div style="font-weight:700;font-size:${Math.max(2.4, c.r/7)}cqw;line-height:1.1;margin-top:.6cqw">${esc(c.u.name)}</div></div></div>`).join('')}</div>
+      <div class="spacer"></div>
+      ${ta && tb ? `<div class="body a" style="--d:1.8s">Claude Code was mostly <b>${esc(ta)}</b>. Hermes was mostly <b>${esc(tb)}</b>.</div>` : ''}
+    </div>` });
+}
+
+// Languages (combined)
+if ((D.langs || []).length > 1) {
+  const L = D.langs.slice(0, 6); const lc = [CLAY,'#6C4BFF',INK,'#FF7AB8',HBLUE,GOLD];
+  add({ id: 'langs', theme: 'sky', dur: 7000, energy: 2, html: () => `
+    ${shapes([{k:'grid',x:66,y:70,w:34,c:INK,o:.5},{k:'star',x:-10,y:-4,w:34,c:'#FFF6EA',r:90}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The Mix · Languages</div>
+      <div class="h1 a mt1" style="--d:.2s">Your top language was ${esc(L[0].name)}.</div>
+      <div class="a mt3" style="--d:.7s;display:flex;height:14cqw;border-radius:4cqw;overflow:hidden">${L.map((l, i) => `<div style="flex:${l.share};background:${lc[i]}"></div>`).join('')}</div>
+      <div class="rank mt2">${L.map((l, i) => `<div class="row slideL" style="--d:${1 + i*.1}s"><span style="width:5cqw;height:5cqw;border-radius:50%;background:${lc[i]}"></span><span class="t"><b style="font-size:5cqw">${esc(l.name)}</b></span><span class="small" style="opacity:1">${pct(l.share)}</span></div>`).join('')}</div>
+    </div>` });
+}
+
+// Biggest day (combined), with the split
+if (D.biggestDay) {
+  const b = D.biggestDay, ls = D.longestSession; const [bc, bh] = (SP.dayMix || {})[b.date] || [0, 0];
+  const lsTxt = ls && ls.minutes >= 30 ? (ls.minutes >= 120 ? `${Math.floor(ls.minutes/60)} hours ${ls.minutes % 60} minutes` : `${ls.minutes} minutes`) : null;
+  add({ id: 'bigday', theme: 'orange', dur: 8500, energy: 3, html: () => `
+    ${shapes([{k:'circle',x:70,y:58,w:44,c:INK,t:20}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The Mix · Your biggest day</div>
+      <div class="h1 a mt1" style="--d:.2s">${dateLong(b.date)} was a big one.</div>
+      <div class="tiles mt3">
+        <div class="tile pop" style="--d:.7s;background:${INK};color:#FFF6EA"><b data-count="${b.prompts}">0</b><span>prompts</span></div>
+        <div class="tile pop" style="--d:.85s;background:#FFF6EA;color:${INK}"><b>${fmt(b.sessions)}</b><span>sessions</span></div>
+        ${b.hours ? `<div class="tile pop" style="--d:1s;background:#FFF6EA;color:${INK}"><b>${b.hours}</b><span>hours with your agents</span></div>` : ''}
+        <div class="tile pop" style="--d:1.15s;background:${INK};color:#FFF6EA"><b>${DAYS[dt(b.date).getDay()].slice(0,3)}</b><span>${DAYS[dt(b.date).getDay()]}, ${dateLong(b.date)}</span></div>
+      </div>
+      ${C && bc && bh ? `<div class="splitbar a mt2" style="--d:1.4s"><span class="fill" data-w="${bc / (bc + bh) * 100}" style="background:${INK}"></span><span class="fill" data-w="${bh / (bc + bh) * 100}" style="background:${HBLUE}"></span></div>
+      <div class="splitlab a" style="--d:1.5s"><span><b>${fmt(bc)}</b> in Claude Code</span><span style="text-align:right"><b>${fmt(bh)}</b> in Hermes</span></div>` : C ? `<div class="h3 a mt2" style="--d:1.4s">Every one of them went to ${bh ? 'Hermes' : 'Claude Code'}.</div>` : ''}
+      <div class="spacer"></div>
+      ${lsTxt ? `<div class="h3 a" style="--d:1.8s">Longest session: ${lsTxt}${ls.project ? ' in ' + esc(ls.project) : ''}.</div>` : ''}
+    </div>` });
+}
+
+// Receipts (combined + Hermes-only)
+{
+  const r = D.receipts || {};
+  const all = [
+    { v: r.absolutelyRight, l: 'times Claude said "You\'re absolutely right"', q: r.absolutelyRight ? (r.absolutelyRight > 50 ? 'It meant it every time.' : 'Claude has been working on it.') : 'Zero. Both of them grew up this year.', force: true },
+    { v: (r.interrupts || 0) + (HX.steers || 0), l: 'times you cut in mid-answer (Esc + steers)', q: 'You know what you want.', force: true },
+    { v: r.please + r.thanks, l: 'pleases and thank-yous, both sides', q: r.please + r.thanks ? 'They noticed.' : 'Not once. Bold.', force: true },
+    { v: HX.voiceNotes, l: 'voice notes Hermes transcribed', q: 'Who types anymore.' },
+    { v: r.pushback, l: 'times you told them they were wrong', q: 'Keeping it honest.' },
+    { v: r.wow, l: 'times they got a "wow" or "perfect"', q: 'Those were good days.' },
+    { v: r.swears, l: 'times you swore at your agents', q: 'It happens to the best of us.' },
+    { v: T.commits, l: 'git commits they made for you', q: 'Out the door.' },
+    { v: T.subagents, l: 'subagents you put to work', q: 'Your own little team.' },
+    { v: T.linesWritten, l: 'lines of code and text written', q: 'Line by line.' },
+    { v: r.questions, l: 'questions you asked', q: 'Curiosity, logged.' },
+  ];
+  const forced = all.filter(x => x.force);
+  const extra = all.filter(x => !x.force && x.v > 0).sort((a, b) => (b.v > 999 ? 0 : b.v) - (a.v > 999 ? 0 : a.v)).slice(0, 3);
+  const tiles = forced.concat(extra).slice(0, 6);
+  const tc = [[INK,'#C8F43A'],['#FFF6EA',INK],[CLAY,INK],[HBLUE,CREAM],[INK,'#FFF6EA'],[GOLD,INK]];
+  add({ id: 'receipts', theme: 'violet', dur: 10000, energy: 3, html: () => `
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The Mix · The receipts</div>
+      <div class="h2 a mt1" style="--d:.2s">We counted the little things too.</div>
+      <div class="tiles mt2" style="flex:1;grid-auto-rows:1fr">${tiles.map((t, i) => `<div class="tile pop" style="--d:${.5 + i*.22}s;background:${tc[i][0]};color:${tc[i][1]};min-height:0"><b data-count="${t.v || 0}" style="font-size:${(t.v||0) > 99999 ? 7.4 : 9.5}cqw">0</b><span>${esc(t.l)}</span><em>${esc(t.q)}</em></div>`).join('')}</div>
+    </div>` });
+}
+
+// Value (combined, split)
+if ((D.value?.usd || 0) > 0) {
+  const va = C?.value?.usd || 0, vb = HS?.value?.usd || 0, vt = Math.max(1, va + vb);
+  add({ id: 'value', theme: 'ink', dur: 9000, energy: 4, cue: 'impact', html: () => `
+    ${shapes([{k:'star',x:58,y:58,w:46,c:GOLD,t:30,r:180,o:.9},{k:'circle',x:-14,y:62,w:30,c:CLAY}])}
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">The bill you didn't pay</div>
+      <div class="h2 a mt1" style="--d:.2s">At API prices, your year with both agents was worth</div>
+      <div class="big a" style="--d:.5s;color:${GOLD};font-size:${D.value.usd >= 100000 ? 19 : 23}cqw;margin-top:3cqw">$<span data-count="${D.value.usd}">0</span></div>
+      ${C ? `<div class="splitbar a mt2" style="--d:1s"><span class="fill" data-w="${Math.max(2, va / vt * 100)}" style="background:${CLAY}"></span><span class="fill" data-w="${Math.max(2, vb / vt * 100)}" style="background:${HBLUE}"></span></div>
+      <div class="splitlab a" style="--d:1.1s"><span><b>$${fmt(va)}</b> Claude Code</span><span style="text-align:right"><b>$${fmt(vb)}</b> Hermes</span></div>` : ''}
+      <div class="h3 a mt2" style="--d:1.4s">About $${fmt(D.value.perActiveDay)} for every day you showed up, across ${short(T.tokens)} tokens.</div>
+      <div class="spacer"></div>
+      <div class="foot a" style="--d:1.8s">Estimate: token counts times Anthropic's list prices per model. Local models count as $0. On a subscription, this is not what you paid.</div>
+    </div>` });
+}
+
+// Top percent (benchmark is Claude Code's, so say so)
+if (D.value?.topPct != null) {
+  const tp = D.value.topPct; const lit = Math.max(1, Math.round(tp * 10));
+  add({ id: 'toppct', theme: 'violet', dur: 9000, energy: 4, html: () => `
+    <div class="content">
+      <div class="kicker a" style="--d:.1s">How you stack up</div>
+      <div class="h2 a mt1" style="--d:.2s">Put through one pipe, your usage lands in the</div>
+      <div class="big pop" style="--d:.4s;color:#C8F43A;font-size:30cqw">top ${tp}%</div>
+      <div class="h2 a" style="--d:.7s">of Claude Code users.</div>
+      <div class="dots mt3 a" style="--d:1s">${Array.from({ length: 1000 }, (_, i) => `<i class="${i < lit ? 'me' : ''}"></i>`).reverse().join('')}</div>
+      <div class="spacer"></div>
+      <div class="foot a" style="--d:1.6s">Your combined daily API-price spend against Anthropic's published Claude Code benchmark (about $13 a day on average, under $30 for 90% of users)${C?.value?.topPct != null ? `. Claude Code alone: top ${C.value.topPct}%` : C ? '. Claude Code alone would not make the top 50%' : ''}. Each dot is 1 in 1,000.</div>
+    </div>` });
+}
+
+// Personality (combined) + each side's
+{
+  const p = D.personality || {};
+  add({ id: 'persona-tease', theme: 'night', dur: 4200, energy: 2, cue: 'riser', html: () => `
+    ${shapes([{k:'flower',x:-20,y:56,w:80,c:HBLUE,t:10,o:.7},{k:'flower',x:46,y:-10,w:70,c:CLAY,t:12,o:.6}])}
+    <div class="content" style="justify-content:center">
+      <div class="h2 a" style="--d:.1s">One more thing.</div>
+      <div class="h1 a mt2" style="--d:1.1s">We figured out your agent personality.</div>
+    </div>` });
+  const c1 = p.colors?.[0] || '#6C4BFF', c2 = p.colors?.[1] || '#FF7AB8';
+  add({ id: 'persona', theme: 'ink', dur: 12000, energy: 4, cue: 'impact', bg: c1, html: () => `
+    <div class="aura"><i style="width:90cqw;height:90cqw;left:-20cqw;top:-10cqw;background:${c1}"></i><i style="width:80cqw;height:80cqw;right:-25cqw;top:40cqh;background:${c2};animation-delay:-3s"></i><i style="width:60cqw;height:60cqw;left:10cqw;bottom:-20cqw;background:${INK};opacity:.6;animation-delay:-6s"></i></div>
+    <div class="content" style="color:#fff;text-shadow:0 .4cqw 2cqw rgba(0,0,0,.25)">
+      <div class="kicker a" style="--d:.1s">Your agent personality</div>
+      <div class="h1 pop mt1" style="--d:.3s;font-size:15cqw">${esc(p.name || 'The Builder')}</div>
+      <div class="h3 a mt2" style="--d:.8s">${esc(p.tagline || '')}</div>
+      <div class="code mt3">${(p.legend || []).map((l, i) => `<div class="pop" style="--d:${1.2 + i*.15}s"><b>${l.letter}</b><small>${esc(l.word)}</small></div>`).join('')}</div>
+      <div class="body a mt3" style="--d:1.9s">${esc(p.desc || '')}</div>
+      <div class="spacer"></div>
+      ${C && HS ? `<div class="persides a" style="--d:2.3s"><div style="background:rgba(226,101,58,.85)"><small>Side A · Claude Code</small><b>${esc(C.personality.name)}</b><em>${esc(C.personality.code)}</em></div><div style="background:rgba(47,75,255,.85)"><small>Side B · Hermes</small><b>${esc(HS.personality.name)}</b><em>${esc(HS.personality.code)}</em></div></div>` : ''}
+      ${p.runnerUp ? `<div class="small a mt2" style="--d:2.8s;opacity:.9">Runner-up: ${esc(p.runnerUp)}</div>` : ''}
+    </div>` });
+}
+
+// Summary share card
+add({ id: 'summary', theme: 'ink', dur: 0, energy: 1, html: () => `
+  <div class="content">
+    <div class="kicker a" style="--d:.1s;text-align:center">Your ${YEAR} Claude × Hermes Wrapped</div>
+    <img class="cardimg mt1 pop" style="--d:.2s" id="cardImg" alt="Your Claude x Hermes Wrapped summary card">
+    <div class="swatches" id="swatches"></div>
+    <div class="actions"><button id="saveBtn">Save image</button><button class="ghost" id="shareBtn">Share</button><button class="ghost" id="replayBtn">Replay</button></div>
+    ${C?.coverage?.partial ? `<div class="foot" style="text-align:center;margin-top:2.4cqw">Claude Code history starts ${dateLong(C.coverage.codeFirstDay || C.coverage.firstDay)}, Hermes on ${dateLong(HX.firstSession || HS.coverage.firstDay)}. Set "cleanupPeriodDays": 400 in ~/.claude/settings.json for a full Claude Code year next time.</div>` : ''}
+    <div class="presented">Presented by <img src="${LOGO_DARK}" alt="AIS"></div>
+    <div class="unofficial">Hermes edition. An unofficial fan project. Not affiliated with Anthropic, Nous Research or Spotify.</div>
+  </div>`,
+  enter(el) { Card.mount(el); } });
+
+/* ============================== share card (canvas, 1080x1920) ============================== */
+const Card = (() => {
+  const THEMES = [
+    { name: 'clay',   bg: CLAY,  fg: INK,   panel: INK,   pfg: '#FFF6EA', ac: '#FFF6EA', a: INK,  b: HBLUE, logo: 'light' },
+    { name: 'hermes', bg: HBLUE, fg: '#FFF8EE', panel: GOLD, pfg: INK, ac: GOLD, a: CLAY, b: GOLD, logo: 'dark' },
+    { name: 'ink',    bg: INK,   fg: CREAM, panel: CLAY,  pfg: INK, ac: GOLD, a: CLAY, b: '#8FA2FF', logo: 'dark' },
+    { name: 'gold',   bg: GOLD,  fg: INK,   panel: HBLUE, pfg: '#FFF8EE', ac: INK, a: CLAY, b: HBLUE, logo: 'light' },
+  ];
+  let theme = 0, blob = null;
+  const imgs = {}; const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  async function draw() {
+    const th = THEMES[theme]; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
+    try { await document.fonts.load('800 100px "Bricolage Grotesque"'); await document.fonts.load('700 30px "JetBrains Mono"'); } catch {}
+    imgs.dark ||= await load(LOGO_DARK); imgs.light ||= await load(LOGO_LIGHT);
+    const F = (w, s, fam = 'Bricolage Grotesque') => `${w} ${s}px "${fam}", Arial, sans-serif`;
+    const M = (w, s) => F(w, s, 'JetBrains Mono');
+    const fit = (txt, w, max, min, weight = 800) => { let s = max; x.font = F(weight, s); while (s > min && x.measureText(txt).width > w) { s -= 2; x.font = F(weight, s); } return s; };
+    const ell = (txt, w) => { if (x.measureText(txt).width <= w) return txt; while (txt.length > 1 && x.measureText(txt + '...').width > w) txt = txt.slice(0, -1); return txt + '...'; };
+    const disc = (cx, cy, r, label, col, tcol) => { x.fillStyle = '#121110'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2; for (let k = .92; k > .45; k -= .07) { x.beginPath(); x.arc(cx, cy, r * k, 0, Math.PI * 2); x.stroke(); }
+      x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r * .38, 0, Math.PI * 2); x.fill();
+      x.fillStyle = tcol; x.textAlign = 'center'; x.font = F(800, r * .13); x.fillText(label, cx, cy + r * .04); x.textAlign = 'left';
+      x.fillStyle = '#121110'; x.beginPath(); x.arc(cx, cy + r * .17, r * .03, 0, Math.PI * 2); x.fill(); };
+    x.fillStyle = th.bg; x.fillRect(0, 0, 1080, 1920);
+    disc(965, 215, 140, 'HERMES', HBLUE === th.bg ? GOLD : HBLUE, HBLUE === th.bg ? INK : CREAM);
+    disc(770, 120, 118, 'CLAUDE', CLAY === th.bg ? CREAM : CLAY, INK);
+    // header
+    x.fillStyle = th.fg; x.font = M(700, 30); x.fillText(`CLAUDE × HERMES WRAPPED ${YEAR}`, 80, 120);
+    const nm = firstName ? `${firstName}'s year` : 'My year'; x.font = F(800, 92); x.fillText(ell(nm, 640), 80, 230);
+    x.font = F(800, 92); x.fillText('with two agents', 80, 320);
+    // personality panel
+    const p = D.personality || {};
+    x.fillStyle = th.panel; roundRect(x, 70, 375, 940, 300, 44); x.fill();
+    x.fillStyle = th.pfg; x.font = M(700, 26); x.fillText('MY AGENT PERSONALITY', 120, 440);
+    const ps = fit(p.name || 'The Builder', 840, 112, 60); x.font = F(800, ps); x.fillText(p.name || 'The Builder', 120, 440 + ps + 6);
+    { const lg = (p.legend || []).map(l => `${l.letter} ${l.word}`).join('  ·  '); let fs = 32; x.font = M(700, fs); while (fs > 18 && x.measureText(lg).width > 840) { fs -= 1; x.font = M(700, fs); } x.fillText(lg, 120, 638); }
+    // side A / side B columns
+    const side = (title, col, rows, cx) => {
+      x.fillStyle = col; roundRect(x, cx, 720, 450, 12, 6); x.fill();
+      x.fillStyle = th.fg; x.font = M(700, 26); x.fillText(title, cx, 785);
+      rows.forEach(([v, l], i) => { const y = 870 + i * 120; const vs = fit(v, 430, 70, 34); x.font = F(800, vs); x.fillText(v, cx, y); x.font = M(700, 22); x.globalAlpha = .8; x.fillText(l.toUpperCase(), cx, y + 38); x.globalAlpha = 1; });
+    };
+    const skA = (C?.skills || [])[0] ? '/' + C.skills[0].name : (C?.slash || [])[0] ? '/' + C.slash[0].name : (C?.models || [])[0]?.name || '—';
+    const skB = (HS?.skills || [])[0] ? '/' + HS.skills[0].name : (HS?.models || [])[0]?.name || '—';
+    // ?redact=1 (or window.WRAPPED_REDACT): no skill names on the card, tool-call counts instead
+    if (params.has('redact') || window.WRAPPED_REDACT) {
+      if (C) side('SIDE A · CLAUDE CODE', th.a, [[fmt(CT.activeHours), 'hours'], [fmt(CT.prompts), 'prompts'], [(C.models || [])[0]?.name || '—', 'top model'], [short(CT.toolCalls), 'tool calls']], 80);
+      if (HS) side('SIDE B · HERMES', th.b, [[fmt(HT.activeHours), 'hours'], [fmt(HT.prompts), 'prompts'], [fmt(HX.cron?.runs || 0), 'cron runs on autopilot'], [short(HT.toolCalls), 'tool calls']], C ? 560 : 80);
+    } else {
+    if (C) side('SIDE A · CLAUDE CODE', th.a, [[fmt(CT.activeHours), 'hours'], [fmt(CT.prompts), 'prompts'], [(C.models || [])[0]?.name || '—', 'top model'], [skA, (C.skills || []).length || (C.slash || []).length ? 'top skill' : 'top model']], 80);
+    if (HS) side('SIDE B · HERMES', th.b, [[fmt(HT.activeHours), 'hours'], [fmt(HT.prompts), 'prompts'], [HX.cron?.runs ? fmt(HX.cron.runs) : (HS.models || [])[0]?.name || '—', HX.cron?.runs ? 'cron runs on autopilot' : 'top model'], [skB, (HS.skills || []).length ? 'top skill' : 'top model']], C ? 560 : 80);
+    }
+    // combined stats
+    const stats = [[fmt(timeN), timeU + ' total'], [fmt(T.activeDays), 'days active'], [short(T.tokens), 'tokens'],
+      D.value?.topPct != null ? [`Top ${D.value.topPct}%`, 'by daily usage'] : ['$' + fmt(D.value?.usd || 0), 'at API prices']];
+    stats.forEach(([v, l], i) => { const sx = 80 + (i % 2) * 480, sy = 1380 + Math.floor(i / 2) * 175;
+      x.fillStyle = th.fg; x.globalAlpha = .12; roundRect(x, sx - 10, sy - 10, 450, 150, 28); x.fill(); x.globalAlpha = 1;
+      const vs = fit(v, 400, 74, 40); x.font = F(800, vs); x.fillText(v, sx + 24, sy + 76); x.font = M(700, 22); x.fillText(l.toUpperCase(), sx + 24, sy + 118); });
+    // top genre
+    const g = (D.useCases || []).find(u => u.name !== 'Everything else');
+    x.fillStyle = th.fg; x.font = M(700, 24); x.fillText('TOP GENRE', 80, 1745); x.font = F(800, 46); x.fillText(ell(g ? g.name : 'Building', 600), 300, 1748);
+    // footer
+    x.globalAlpha = .25; x.fillRect(80, 1780, 920, 3); x.globalAlpha = 1;
+    x.font = M(700, 22); x.fillText('PRESENTED BY', 80, 1856);
+    const logo = th.logo === 'dark' ? imgs.dark : imgs.light; if (logo) { const h = 56, w = logo.width * h / logo.height; x.drawImage(logo, 280, 1815, w, h); }
+    x.textAlign = 'right'; x.font = M(700, 22); x.fillText('/claude-wrapped · hermes edition', 1000, 1856); x.textAlign = 'left';
+    return c;
+  }
+  function roundRect(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+  async function render(el) { const c = await draw(); blob = await new Promise(r => c.toBlob(r, 'image/png')); const img = el.querySelector('#cardImg'); if (img.src) URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob); }
+  return {
+    mount(el) {
+      const sw = el.querySelector('#swatches');
+      sw.innerHTML = THEMES.map((t, i) => `<button style="background:${t.bg}" class="${i === theme ? 'on' : ''}" data-i="${i}" aria-label="${t.name} theme"></button>`).join('');
+      sw.querySelectorAll('button').forEach(b => b.onclick = e => { e.stopPropagation(); theme = +b.dataset.i; sw.querySelectorAll('button').forEach(z => z.classList.toggle('on', z === b)); render(el); Music.tap(); });
+      el.querySelector('#saveBtn').onclick = e => { e.stopPropagation(); if (!blob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `claude-hermes-wrapped-${YEAR}.png`; a.click(); };
+      el.querySelector('#shareBtn').onclick = async e => { e.stopPropagation(); if (!blob) return; const file = new File([blob], `claude-hermes-wrapped-${YEAR}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: `My ${YEAR} Claude × Hermes Wrapped`, text: `My ${YEAR} Claude × Hermes Wrapped.` }); } catch {} }
+        else { el.querySelector('#saveBtn').click(); } };
+      el.querySelector('#replayBtn').onclick = e => { e.stopPropagation(); Player.go(1); };
+      render(el);
+    },
+  };
+})();
+
+
+/* ============================== player ============================== */
+const Player = (() => {
+  const stage = $('#stage'), host = $('#slides'), barsEl = $('#bars');
+  let idx = 0, t0 = 0, elapsed = 0, paused = false, raf = 0, holdTimer = 0, held = false, started = false, waitUntil = 0;
+  host.innerHTML = S.map((s, i) => `<section class="slide" data-i="${i}" style="background:${P[s.theme].bg};color:${P[s.theme].fg}">${s.html()}</section>`).join('');
+  barsEl.innerHTML = S.map(() => '<div class="bar"><i></i></div>').join('');
+  const slides = [...host.children], fills = [...barsEl.querySelectorAll('i')];
+
+  function countUp(el) {
+    el.querySelectorAll('[data-count]').forEach(n => { const to = +n.dataset.count || 0; const delay = parseFloat(getComputedStyle(n).animationDelay) || parseFloat(getComputedStyle(n.closest('.a,.pop') || n).animationDelay) || 0;
+      const dur = 1400, st = performance.now() + delay * 1000; n.textContent = '0';
+      const step = now => { const k = Math.min(1, Math.max(0, (now - st) / dur)); const e = 1 - Math.pow(1 - k, 4); n.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); });
+  }
+  function fillBars(el) { el.querySelectorAll('[data-w]').forEach(f => { f.style.width = '0'; setTimeout(() => f.style.width = f.dataset.w + '%', 700); }); }
+
+  function show(i) {
+    idx = Math.max(0, Math.min(S.length - 1, i));
+    const s = S[idx], el = slides[idx];
+    slides.forEach((x, j) => { if (j !== idx) x.classList.remove('active'); });
+    el.classList.remove('active'); void el.offsetWidth; el.classList.add('active');
+    const pal = P[s.theme];
+    stage.style.color = pal.fg; $('#chrome').style.color = pal.fg; barsEl.style.color = pal.fg;
+    $('#backdrop').style.background = `radial-gradient(circle at 30% 30%, ${s.bg || pal.bg}, transparent 60%), radial-gradient(circle at 70% 70%, ${pal.ac}, transparent 55%)`;
+    fills.forEach((f, j) => f.style.width = j < idx ? '100%' : '0');
+    elapsed = 0; t0 = performance.now(); waitUntil = 0;
+    if (s.enter) s.enter(el);
+    countUp(el); fillBars(el);
+    if (started) { Music.setEnergy(s.energy); if (s.cue === 'riser') Music.riser(s.dur / 1000 - .2); if (s.cue === 'impact') Music.impact(); }
+    $('#chrome').style.visibility = barsEl.style.visibility = idx === 0 ? 'hidden' : 'visible';
+  }
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    const s = S[idx];
+    if (paused || held || !started) { t0 = now - elapsed; return; }
+    if (s.quiz) { if (waitUntil && now >= waitUntil) next(); return; }
+    if (!s.dur) return;
+    elapsed = now - t0;
+    fills[idx].style.width = Math.min(100, elapsed / s.dur * 100) + '%';
+    if (elapsed >= s.dur) next();
+  }
+  function next() { if (idx < S.length - 1) { show(idx + 1); } }
+  function prev() { show(idx - 1 < 1 && started ? 1 : idx - 1); }
+  function setPaused(p) { paused = p; stage.classList.toggle('paused', p); $('#icoPause').innerHTML = p ? '<path d="M7 4v16l13-8z"/>' : '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'; p ? Music.suspend() : Music.resume(); }
+  function begin() { if (started) return; started = true; if (!MUTED_START) Music.start(); updateSound(); show(1); }
+  function updateSound() { $('#icoSound').style.opacity = Music.on ? 1 : .4; }
+
+  // input: tap left third = back, rest = next, press and hold = pause. Buttons keep their own clicks.
+  let downAt = null;
+  const release = () => { if (held) { held = false; stage.classList.toggle('paused', paused); if (!paused) Music.resume(); return true; } return false; };
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || !started) { downAt = null; return; }
+    downAt = { x: e.clientX }; held = false; clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { held = true; stage.classList.add('paused'); Music.suspend(); }, 260);
+  });
+  stage.addEventListener('pointerup', e => {
+    clearTimeout(holdTimer);
+    if (!downAt) return; const d = downAt; downAt = null;
+    if (release()) return;
+    const r = stage.getBoundingClientRect(); const back = d.x - r.left < r.width * .3;
+    Music.tap(); back ? prev() : next();
+  });
+  stage.addEventListener('pointerleave', () => { clearTimeout(holdTimer); downAt = null; release(); });
+  $('#navPrev').onclick = () => started && prev(); $('#navNext').onclick = () => started ? next() : begin();
+  $('#btnPause').onclick = e => { e.stopPropagation(); setPaused(!paused); };
+  $('#btnSound').onclick = e => { e.stopPropagation(); Music.toggle(); updateSound(); };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); started ? next() : begin(); }
+    if (e.key === 'ArrowLeft') started && prev();
+    if (e.key === 'p') setPaused(!paused);
+    if (e.key === 'm') { Music.toggle(); updateSound(); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) Music.suspend(); else if (!paused) Music.resume(); });
+
+  show(0);
+  document.getElementById('startBtn').onclick = e => { e.stopPropagation(); begin(); };
+  raf = requestAnimationFrame(loop);
+  return { go: i => { if (!started) begin(); show(i); }, resumeAfter: ms => { waitUntil = performance.now() + ms; }, get idx() { return idx; }, count: S.length };
+})();
+</script>
+</body>
+</html>

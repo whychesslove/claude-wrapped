@@ -1,4 +1,60 @@
-# Claude Wrapped
+# Claude Wrapped: Hermes edition
+
+A fork of [nateherkai/claude-wrapped](https://github.com/nateherkai/claude-wrapped) for people who use **Claude Code and [Hermes Agent](https://github.com/NousResearch/hermes-agent)**.
+
+The original turns your Claude Code history into a Spotify Wrapped style story. This fork also reads your Hermes history, so the year covers both agents: **Side A** is Claude Code, **Side B** is Hermes, and **The Mix** puts them together. Each side gets its own numbers, and there are combined totals at the end.
+
+## What the Hermes edition adds
+
+- **Combined year.** A calendar colored by which agent you used each day, total hours with the overlap counted once, a two-color activity clock, combined genres, receipts, API-price value, and one personality for both.
+- **Side A: Claude Code.** Top model, projects, toolbox, skills and connectors. These are the same numbers the original computes.
+- **Side B: Hermes.** Which channels you talk to it on (desktop, Telegram, CLI...), voice notes and files you sent, scheduled cron runs and the hours they worked without you, subagents, top model, most-used skills, and how many skills you taught it.
+- **Head to head.** Prompts, hours, active days, tool calls, words, tokens and value for each agent.
+- **Share card with both sides.** Add `?redact=1` to the page URL to replace skill names with tool-call counts before you post it.
+- **Russian receipts and genres.** Please, thanks, swearing, "you're wrong", "wow", and the use-case genres are matched in Russian as well as English. The scoring is shared, so this also applies to Claude Code.
+
+If no Hermes history is found, or you pass `--no-hermes`, you get the original Claude-only Wrapped.
+
+## Install
+
+```
+git clone https://github.com/whychesslove/claude-wrapped ~/.claude/skills/claude-wrapped
+```
+
+You need Node 18 or newer. Reading Hermes uses the built-in `node:sqlite` (Node 22.5+), or the `sqlite3` command-line tool on older Node.
+
+## Run
+
+In Claude Code, type `/claude-wrapped`. To run it without Claude:
+
+```
+node ~/.claude/skills/claude-wrapped/scripts/wrapped.mjs
+```
+
+Options added by the fork:
+
+- `--hermes <dir>` sets where Hermes lives. The default is `$HERMES_HOME`, then `~/.hermes`. The default profile and every profile under `profiles/*/state.db` are read.
+- `--no-hermes` builds the original Claude-only story.
+
+When Hermes is found, the files are named `~/claude-wrapped/claude-hermes-wrapped-<year>.html` and `.json`, so a Claude-only Wrapped you made earlier is not overwritten.
+
+## How Hermes is counted
+
+- The scan reads `state.db` **read-only**. Nothing is uploaded or modified.
+- **Your prompts** are user messages in your own sessions. Messages Hermes writes itself are left out: cron deliveries, background-task and delegation notices, model-switch notes, failed-turn notes, and compaction summaries. Auto-loaded skill preambles are removed and counted as a skill play. Telegram voice notes, mid-turn steers and attached files are counted separately.
+- **Your hours** are wall-clock time in your own sessions, with gaps over 10 minutes cut, the same way Claude Code time is counted. Cron jobs and subagents count as time the agent worked, not as your time.
+- **Tokens and models** come from Hermes's per-model usage log (chats, cron, subagents, background reviews). Older Hermes versions fall back to per-session totals. Non-Claude and local models are listed but priced at $0.
+- The page shows your first Hermes prompt and your cron job names. The share card shows only numbers, model names, skill names (none with `?redact=1`) and the top genre.
+
+## Credits
+
+Built on [Claude Wrapped](https://github.com/nateherkai/claude-wrapped) by [@nateherkai](https://github.com/nateherkai), presented by AIS. The story player, music engine and share-card design are theirs; the Hermes reader, duo story and share card are new in this fork. MIT license, like the original. The AIS logo in `assets/` is a trademark of AI Automation Society and isn't covered by the license.
+
+This is an unofficial fan project, not affiliated with Anthropic, Nous Research or Spotify.
+
+---
+
+## Original README
 
 Your year with Claude, told like Spotify Wrapped. Type `/claude-wrapped` in Claude Code, and it turns the history already on your computer into a story: your hours, top model, most-played skills, your biggest day, the receipts, and your Claude personality, with its own music and a share card at the end.
 

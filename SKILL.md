@@ -1,6 +1,6 @@
 ---
 name: claude-wrapped
-description: Use when someone says "claude wrapped", "/claude-wrapped", "my Claude Wrapped", "my year with Claude", "my year in Claude Code", or asks for a Spotify Wrapped style recap of how they used Claude. Reads the local Claude Code history on this computer (sessions, prompts, models, skills, tools, projects, hours), plus a claude.ai chat export if they give one, then builds a Wrapped-style story page with music, a guess-the-number quiz, a Claude personality, and a shareable 1080x1920 summary card, presented by AIS. Nothing is uploaded.
+description: Use when someone says "claude wrapped", "/claude-wrapped", "my Claude Wrapped", "hermes wrapped", "my year with Claude", "my year in Claude Code", or asks for a Spotify Wrapped style recap of how they used Claude or Hermes. Reads the local Claude Code history on this computer (sessions, prompts, models, skills, tools, projects, hours), the Hermes Agent history in ~/.hermes/state.db when present (Claude × Hermes duo edition), plus a claude.ai chat export if they give one, then builds a Wrapped-style story page with music, a guess-the-number quiz, a Claude personality, and a shareable 1080x1920 summary card, presented by AIS. Nothing is uploaded.
 argument-hint: [path to claude.ai export zip] [--year 2026] [--name Alex]
 ---
 
@@ -8,9 +8,10 @@ argument-hint: [path to claude.ai export zip] [--year 2026] [--name Alex]
 
 One command turns a person's Claude history into a Spotify Wrapped style story: up to 23 full-screen slides with a soundtrack, then a share card they can save and post. Everything runs on their computer. No API key, no install, no upload.
 
-It reads two sources:
+It reads up to three sources:
 
 - **Claude Code session logs** on this computer. Always read, and the main source.
+- **Hermes Agent history** (`~/.hermes/state.db`, or `$HERMES_HOME`, or `--hermes <dir>`). Read automatically when it exists; this switches the page to the **Claude × Hermes** duo edition (see below). `--no-hermes` builds the original Claude-only story.
 - **A claude.ai chat export**, only when the user provides one. It adds their Claude app chats to the same story, plus an "In the Claude app" slide.
 
 ## Run it
@@ -37,6 +38,7 @@ It reads two sources:
    - Big histories take a minute or two (about 2 minutes for 30 GB). Run it in the background if your harness allows, and tell them it's scanning.
    - `--no-open` skips opening the browser. `--out <dir>` changes where files go (default `~/claude-wrapped/`).
    - `--year 2025` builds an earlier year if their history reaches back that far.
+   - With Hermes found, the files are `claude-hermes-wrapped-<year>.html/.json` instead of `claude-wrapped-<year>.*`, so an earlier Claude-only Wrapped is never overwritten.
    - If it exits saying there's no history, they've barely used Claude Code on this computer. If they mostly use the Claude app, walk them through the export: on claude.ai or Claude Desktop, Settings > Privacy > Export data. Anthropic emails a download link that expires after 24 hours and isn't available from the phone apps. On Team and Enterprise plans an owner may have to allow it. Then run again with `--chat`.
    - If it says it couldn't read the export, it still builds from the Claude Code logs when there are any. Tell them what failed.
 
@@ -44,7 +46,23 @@ It reads two sources:
 
 5. If `coverage.partial` is true in the JSON, tell them in one line: Claude Code deletes sessions older than 30 days by default, so the Claude Code part of their Wrapped starts on `coverage.codeFirstDay`. Adding `"cleanupPeriodDays": 400` to `~/.claude/settings.json` keeps a full year for next time. Don't change their settings for them unless they ask. If they also use the Claude app, a chat export fills in the rest of the year, because claude.ai keeps chat history.
 
-## What's in the story
+## Claude × Hermes duo edition
+
+When a Hermes history is found, the page is built from `assets/template-duo.html` as a record with two sides:
+
+- **Side A: Claude Code**: hours, prompts, top model, projects, toolbox, skills and connectors.
+- **Side B: Hermes**: channels (desktop, Telegram...), voice notes and files, cron autopilot (runs, top jobs, unattended hours, subagents), top model, most-played skills, skills it was taught, memories saved.
+- **The Mix**: combined calendar colored by side, hours split (overlap counted once), head-to-head table, two-color clock, combined genres, languages, biggest day, receipts, API-price value split, top percent, one combined personality plus each side's personality, and a duo share card in four colors.
+
+The JSON keeps all three views: top level = combined, `code` = Claude Code only, `hermes` = Hermes only (with `hermes.extra` for Hermes-only facts), `split` = per-day and per-hour side breakdowns.
+
+How Hermes is read (`scripts/hermes-scan.mjs`, read-only via `node:sqlite`, falls back to the `sqlite3` CLI):
+
+- Human prompts are `user` rows in non-cron, non-subagent sessions, minus rows Hermes writes itself (cron deliveries, delegation/process notices, model switches, failed-turn notes, compaction summaries). Auto-loaded skill preambles are stripped and counted as a skill play. Steers, Telegram voice notes (quoted transcripts), documents and replies are unwrapped and counted.
+- Subagents: `source = subagent`, a `Subagent:` title, or a child session that started before its parent ended. Cron and subagent time counts as agent time, never as your hours.
+- Tokens and models come from `session_model_usage` (every API call: chats, cron, subagents, background reviews). Non-Claude/local models are shown but priced at $0.
+- Receipts and genres understand Russian as well as English.
+
 
 Cover, first prompt of the year (typed out), days active as twelve little calendars with the longest streak, a guess-the-hours quiz, hours with Claude, prompts and words (as a shelf of novels), top model reveal, top projects, the Claude app (chats, messages, artifacts, projects, files, longest chat; only with an export), most-played skills, Claude's toolbox, use-case "genres", languages, the Claude clock (peak hour and a time-of-day label), the biggest day, the receipts (please, thank you, "You're absolutely right", Esc presses), the API-price value of the year, a top-percent estimate, the Claude personality (12 types plus a four-letter code), and the share card.
 
@@ -54,7 +72,8 @@ Controls: tap the right side to go forward, the left side to go back, press and 
 
 ## Privacy
 
-- The scan reads `~/.claude/projects/**.jsonl`, `~/.claude/history.jsonl`, and `~/.claude/stats-cache.json` (or `CLAUDE_CONFIG_DIR` if set), plus the export file they point it at. Nothing leaves the machine.
+- The scan reads `~/.claude/projects/**.jsonl`, `~/.claude/history.jsonl`, and `~/.claude/stats-cache.json` (or `CLAUDE_CONFIG_DIR` if set), `~/.hermes/state.db` (read-only) when present, plus the export file they point it at. Nothing leaves the machine.
+- The duo page also shows the first Hermes prompt and Hermes cron job names. The duo share card shows only numbers, model names, skill names and the top genre.
 - The page shows the first prompt of the year, project folder names, and the title of their longest chat. The share card never shows prompt text, project names, or chat titles, so it's safe to post.
 - Say so if they ask whether it's safe to share.
 
@@ -62,6 +81,8 @@ Controls: tap the right side to go forward, the left side to go back, press and 
 
 - `scripts/wrapped.mjs`: walks the history, runs the scan on worker threads, merges the chat export, computes the stats, writes the JSON and the page.
 - `scripts/scan-worker.mjs`: parses Claude Code transcripts (models, tools, skills, slash commands, MCP, languages, use cases, receipts, active time).
+- `scripts/hermes-scan.mjs`: reads the Hermes Agent SQLite history into the same aggregate shape, plus Hermes-only extras.
+- `assets/template-duo.html`: the Claude × Hermes story (same player, music engine and share-card machinery as `template.html`).
 - `scripts/chat-export.mjs`: reads the claude.ai export (zip, folder, or `conversations.json`) into the same shape.
 - `scripts/common.mjs`: the scoring rules both readers share (genres, receipts, word counts).
 - `assets/template.html`: the story player, music engine, and share card. The data and the AIS logos are inlined into it, so the output is one self-contained HTML file.
